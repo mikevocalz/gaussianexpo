@@ -6,7 +6,7 @@
   "scripts": {
     "start": "expo start --dev-client",
     "android": "expo run:android",
-    "ios:setup": "expo prebuild --platform ios --clean --no-install && node node_modules/react-native/scripts/setup-apple-spm.js add --yes",
+    "ios:setup": "expo prebuild --platform ios --clean --no-install && node node_modules/react-native/scripts/setup-apple-spm.js add --yes --config-command '[\"npx\",\"expo-modules-autolinking\",\"react-native-config\",\"--json\",\"--platform\",\"ios\"]'",
     "ios": "npm run ios:setup && expo run:ios --no-install",
     "typecheck": "tsc --noEmit"
   },

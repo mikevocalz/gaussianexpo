@@ -61,9 +61,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         let angles = match name.as_str() {
             "head" => [0.12, 0.0, 0.35],
             "neck" => [0.05, 0.0, 0.15],
-            "left_arm" => [-0.9, 0.0, 0.3],
-            "right_arm" => [-0.9, 0.0, -0.3],
-            "left_elbow" | "right_elbow" => [-1.5, 0.0, 0.0],
+            "left_arm" | "right_arm" => [0.7, 0.0, 0.3],
+            "left_elbow" | "right_elbow" => [0.0, 2.15, 0.0],
             name if name.contains("_hand_") && !name.contains("thumb") && !name.ends_with('4') => {
                 [-0.35, 0.0, 0.0]
             }

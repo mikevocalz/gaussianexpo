@@ -5,8 +5,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useExample } from './store';
 
 const CAMERA: Camera = {
-  position: { x: 0, y: 1.5, z: 1.9 },
-  target: { x: 0, y: 1.45, z: 0 },
+  position: { x: 0, y: 1.45, z: 2.2 },
+  target: { x: 0, y: 1.38, z: 0 },
   verticalFov: 0.8,
   near: 0.05,
   far: 10,

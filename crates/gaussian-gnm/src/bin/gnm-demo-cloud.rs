@@ -93,7 +93,7 @@ fn run(input: &str, output: &str) -> Result<(), Box<dyn Error>> {
                 .lerp(Vec3::splat(0.02), blend("pupils").min(1.0));
             let key = normal.dot(Vec3::new(0.45, 0.55, 0.7).normalize()).max(0.0);
             let fill = normal.dot(Vec3::new(-0.8, 0.1, 0.5).normalize()).max(0.0);
-            color *= 0.38 + 0.68 * key + 0.16 * fill;
+            color *= 0.6 + 0.46 * key + 0.12 * fill;
 
             let spread = 1.1 * (total / (density * SPLATS as f32)).sqrt();
             let x = normal.any_orthonormal_vector();

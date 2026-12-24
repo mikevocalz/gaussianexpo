@@ -92,6 +92,9 @@ shows how to switch an Expo app to it.
 - `cargo run --release -p gaussian-engine --example snapshot -- <splats> <out-prefix> [rig]` renders PNGs
   without a window.
 
+On Android, Nitro v1 nightly.145 does not compile against React Native 0.89 on its own. Copy
+[`with-nitro-folly-flags.js`](example/plugins/with-nitro-folly-flags.js) into your app until Nitro fixes it.
+
 Nitro v1 is a pre-release, so its version is exact. `nitro-core`, `nitrogen` and
 `react-native-nitro-modules` must match.
 

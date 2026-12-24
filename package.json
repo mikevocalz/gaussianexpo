@@ -1,31 +1,55 @@
 {
   "name": "gaussianexpo",
   "version": "0.1.0",
-  "description": "Rust-first native Gaussian Splatting engine for Expo SDK 59",
-  "main": "src/index.ts",
-  "types": "src/index.ts",
-  "sideEffects": false,
-  "files": ["src", "ios", "android", "include", "crates", "expo-module.config.json", "GaussianExpo.podspec", "Package.swift", "README.md"],
+  "description": "Rust-first native Gaussian Splatting engine with Nitro v1 bindings for Expo SDK 59 apps",
+  "main": "./lib/module/index.js",
+  "types": "./lib/typescript/src/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./lib/typescript/src/index.d.ts",
+      "default": "./lib/module/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["src", "lib", "ios", "android", "nitrogen", "nitro.json", "GaussianExpo.podspec", "include", "crates", "README.md", "LICENSE"],
   "scripts": {
+    "build": "bob build",
+    "nitrogen": "nitrogen",
     "typecheck": "tsc --noEmit",
-    "expo:check": "expo install --check",
-    "test": "cargo test --workspace"
+    "test": "cargo test --workspace",
+    "prepack": "bob build"
   },
   "peerDependencies": {
-    "expo": ">=59.0.0-0 <60",
-    "expo-modules-core": ">=59.0.0-0 <60",
-    "react": ">=19.3.0 <20",
-    "react-native": ">=0.89.0 <0.90"
+    "react": "*",
+    "react-native": "*",
+    "react-native-nitro-modules": "*",
+    "expo": ">=59.0.0-0 <60"
+  },
+  "peerDependenciesMeta": {
+    "react-native-nitro-modules": { "optional": true }
   },
   "devDependencies": {
     "@types/react": "19.3.4",
     "expo": "59.0.7",
-    "expo-modules-autolinking": "59.0.7",
-    "expo-modules-core": "59.0.6",
+    "nitro-core": "1.0.0-nightly.145.g8bde43445887",
+    "nitrogen": "1.0.0-nightly.145.g8bde43445887",
     "react": "19.3.0",
     "react-native": "0.89.1",
+    "react-native-builder-bob": "0.43.2",
+    "react-native-nitro-modules": "1.0.0-nightly.145.g8bde43445887",
     "typescript": "7.1.2"
   },
   "engines": { "node": ">=22.13.0" },
-  "license": "MIT"
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/mikevocalz/gaussianexpo.git" },
+  "react-native-builder-bob": {
+    "source": "src",
+    "output": "lib",
+    "targets": [
+      ["custom", { "script": "nitrogen", "clean": "nitrogen/" }],
+      ["module", { "esm": true }],
+      ["typescript", { "project": "tsconfig.build.json" }]
+    ]
+  }
 }

@@ -1,0 +1,15 @@
+{
+  "cxxNamespace": ["gaussianexpo"],
+  "ios": { "iosModuleName": "GaussianExpo" },
+  "android": {
+    "androidNamespace": ["gaussianexpo"],
+    "androidCxxLibName": "gaussianexpo"
+  },
+  "autolinking": {
+    "GaussianEngine": {
+      "ios": { "language": "swift", "implementationClassName": "HybridGaussianEngine" },
+      "android": { "language": "kotlin", "implementationClassName": "HybridGaussianEngine" }
+    }
+  },
+  "ignorePaths": ["node_modules", "lib"]
+}

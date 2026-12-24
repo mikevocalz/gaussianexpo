@@ -22,8 +22,8 @@ jobs:
       - run: cargo test --workspace
       - run: cargo clippy --workspace --all-targets -- -D warnings
 
-  expo:
-    name: Expo SDK 59 package
+  nitro:
+    name: Nitro v1 + Expo SDK 59 compatibility
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,4 +32,6 @@ jobs:
           node-version: 22.13
           cache: npm
       - run: npm install --ignore-scripts
+      - run: npm run nitrogen
       - run: npm run typecheck
+      - run: npm run build

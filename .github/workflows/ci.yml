@@ -8,30 +8,151 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  rust:
-    name: Rust core
+  engine:
+    name: Rust engine
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --all -- --check
-      - run: cargo test --workspace
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-
-  nitro:
-    name: Nitro v1 + Expo SDK 59 compatibility
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: taiki-e/install-action@v2
         with:
-          node-version: 22.13
+          tool: cbindgen@0.29.4
+      - name: Install a software Vulkan driver
+        run: sudo apt-get update && sudo apt-get install --yes mesa-vulkan-drivers
+      - uses: actions/cache@v6
+        with:
+          path: .cache/gnm_body.npz
+          key: gnm-body-v4_0
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - run: npm run gnm:fetch
+      - name: Test, including against Google's GNM evaluator
+        run: cargo test --locked --release --workspace --all-features -- --include-ignored
+        env:
+          GNM_BODY_NPZ: ${{ github.workspace }}/.cache/gnm_body.npz
+      - name: Check that the C header is up to date
+        run: npm run header && git diff --exit-code cpp/GaussianEngine
+
+  package:
+    name: Nitro bindings and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
           cache: npm
-      - run: npm install --ignore-scripts
-      - run: npm run nitrogen
+      - run: npm ci
+      - name: Check that the generated bindings are up to date
+        run: npm run specs && git add --all && git diff --cached --exit-code
       - run: npm run typecheck
       - run: npm run build
+      - run: npm ci && npm run typecheck
+        working-directory: example
+
+  android:
+    name: Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - uses: actions/cache@v6
+        with:
+          path: .cache/gnm_body.npz
+          key: gnm-body-v4_0
+      - run: npm run gnm:fetch
+      - run: npm run build:android
+        env:
+          ANDROID_ABIS: x86_64 arm64-v8a
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+      - run: npm ci && npm run build
+      - run: npm ci && npx expo prebuild --platform android --no-install
+        working-directory: example
+      - run: ./gradlew assembleRelease --console=plain -PreactNativeArchitectures=x86_64,arm64-v8a
+        working-directory: example/android
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Launch the app and check the persona
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: scripts/smoke-android.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android
+          path: smoke
+
+  ios:
+    name: iOS app
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - uses: actions/cache@v6
+        with:
+          path: .cache/gnm_body.npz
+          key: gnm-body-v4_0
+      - run: npm run gnm:fetch
+      - run: npm run build:apple
+      - run: npm ci && npm run build
+      - run: npm ci && npm run ios:setup
+        working-directory: example
+      - name: Build the app for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project GaussianExpo.xcodeproj -scheme GaussianExpo -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" \
+            | grep -E '(error|warning: .*gaussian|BUILD|\*\*)' || { tail -100 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+        working-directory: example/ios
+      - name: Launch the app and check the persona
+        run: scripts/smoke-ios.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios
+          path: smoke

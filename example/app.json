@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "GaussianExpo",
+    "slug": "gaussianexpo-example",
+    "version": "0.1.0",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#101014",
+    "ios": { "bundleIdentifier": "com.mikevocalz.gaussianexpo.example" },
+    "android": { "package": "com.mikevocalz.gaussianexpo.example" }
+  }
+}

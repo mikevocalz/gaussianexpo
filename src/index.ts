@@ -1,9 +1,15 @@
-import { NitroModules } from 'react-native-nitro-modules';
-import type { GaussianEngine } from './GaussianEngine.nitro';
+import 'react-native-nitro-modules';
 
-export type { GaussianEngine } from './GaussianEngine.nitro';
-
-/** Creates the native Nitro HybridObject backed by GaussianExpo's Rust core. */
-export function createGaussianEngine(): GaussianEngine {
-  return NitroModules.createHybridObject<GaussianEngine>('GaussianEngine');
-}
+export { GaussianView, type GaussianViewProps } from './GaussianView';
+export { GaussianScene } from './specs/GaussianScene.nitro';
+export type {
+  Alignment,
+  LoadOptions,
+  PersonaRegion,
+  Quaternion,
+  SplatFormat,
+  UpAxis,
+  Vector3,
+} from './specs/GaussianScene.nitro';
+export type { Camera } from './specs/NativeGaussianView.nitro';
+export { GnmRig } from './specs/GnmRig.nitro';

@@ -1,15 +1,8 @@
 {
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "react-native",
   "cxxNamespace": ["gaussianexpo"],
-  "ios": { "iosModuleName": "GaussianExpo" },
-  "android": {
-    "androidNamespace": ["gaussianexpo"],
-    "androidCxxLibName": "gaussianexpo"
-  },
-  "autolinking": {
-    "GaussianEngine": {
-      "ios": { "language": "swift", "implementationClassName": "HybridGaussianEngine" },
-      "android": { "language": "kotlin", "implementationClassName": "HybridGaussianEngine" }
-    }
-  },
-  "ignorePaths": ["node_modules", "lib"]
+  "apple": { "moduleName": "GaussianExpo" },
+  "android": { "namespace": ["gaussianexpo"], "cxxLibName": "GaussianExpo" },
+  "ignorePaths": ["**/node_modules", "example", "target"]
 }

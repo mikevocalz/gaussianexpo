@@ -12,6 +12,7 @@ class GaussianExpoModule : Module() {
         "name" to "GaussianExpo",
         "engine" to "Rust",
         "abiVersion" to 1,
+        "rustCoreLinked" to false,
         "rendererStatus" to "not-integrated",
         "expoSdk" to 59
       )

@@ -9,6 +9,7 @@ public final class GaussianExpoModule: Module {
         "name": "GaussianExpo",
         "engine": "Rust",
         "abiVersion": 1,
+        "rustCoreLinked": false,
         "rendererStatus": "not-integrated",
         "expoSdk": 59
       ]

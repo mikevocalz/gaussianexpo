@@ -1,0 +1,9 @@
+node_modules/
+target/
+.expo/
+dist/
+build/
+DerivedData/
+.gradle/
+*.xcuserstate
+.DS_Store

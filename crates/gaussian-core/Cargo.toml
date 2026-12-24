@@ -1,0 +1,14 @@
+[package]
+name = "gaussian-core"
+version = "0.1.0"
+description = "Rust-first Gaussian Splatting data model and stable C ABI"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "gaussian_core"
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[lints]
+workspace = true

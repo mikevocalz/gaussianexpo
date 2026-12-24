@@ -1,0 +1,31 @@
+{
+  "name": "gaussianexpo",
+  "version": "0.1.0",
+  "description": "Rust-first native Gaussian Splatting engine for Expo SDK 59",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "sideEffects": false,
+  "files": ["src", "ios", "android", "include", "crates", "expo-module.config.json", "GaussianExpo.podspec", "Package.swift", "README.md"],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "expo:check": "expo install --check",
+    "test": "cargo test --workspace"
+  },
+  "peerDependencies": {
+    "expo": ">=59.0.0-0 <60",
+    "expo-modules-core": ">=59.0.0-0 <60",
+    "react": ">=19.3.0 <20",
+    "react-native": ">=0.89.0 <0.90"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "expo": "59.0.7",
+    "expo-modules-autolinking": "59.0.7",
+    "expo-modules-core": "59.0.6",
+    "react": "19.3.0",
+    "react-native": "0.89.1",
+    "typescript": "^5.9.3"
+  },
+  "engines": { "node": ">=22.13.0" },
+  "license": "MIT"
+}

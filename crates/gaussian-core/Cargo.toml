@@ -1,14 +1,17 @@
 [package]
 name = "gaussian-core"
-version = "0.1.0"
-description = "Rust-first Gaussian Splatting data model and stable C ABI"
+description = "Gaussian splat data model, camera and depth sorting"
+version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
-[lib]
-name = "gaussian_core"
-crate-type = ["rlib", "staticlib", "cdylib"]
+[dependencies]
+bytemuck.workspace = true
+glam.workspace = true
+half.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

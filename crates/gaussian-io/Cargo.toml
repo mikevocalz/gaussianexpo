@@ -1,0 +1,17 @@
+[package]
+name = "gaussian-io"
+description = "Decoders for PLY, SPZ and .splat Gaussian clouds"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+flate2.workspace = true
+gaussian-core.workspace = true
+ruzstd.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

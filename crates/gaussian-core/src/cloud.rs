@@ -150,7 +150,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(clippy::float_cmp, reason = "these values are exact")]
     fn converting_twice_is_the_identity() {
         let mut cloud = GaussianCloud::with_capacity(3, 1);
         let sh: Vec<f32> = (1_u8..=45).map(f32::from).collect();

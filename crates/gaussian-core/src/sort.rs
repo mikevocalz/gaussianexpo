@@ -66,7 +66,7 @@ mod tests {
         let positions = [[0.0, 0.0, -1.0], [0.0, 0.0, -5.0], [0.0, 0.0, 2.0], [0.0, 0.0, -3.0]];
         let mut sorter = DepthSorter::default();
         assert_eq!(sorter.sort(&Mat4::IDENTITY, positions.into_iter()), [1, 3, 0]);
-        assert!(sorter.sort(&Mat4::IDENTITY, [[0.0, 0.0, 1.0]].into_iter()).is_empty());
+        assert_eq!(sorter.sort(&Mat4::IDENTITY, [[0.0, 0.0, 1.0]].into_iter()), [0; 0]);
         assert_eq!(sorter.sort(&Mat4::IDENTITY, [[0.0, 0.0, -1.0]; 3].into_iter()), [0, 1, 2]);
     }
 }

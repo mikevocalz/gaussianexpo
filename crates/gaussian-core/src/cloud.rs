@@ -119,7 +119,7 @@ impl GaussianCloud {
             return;
         }
         for splat in self.sh_rest.chunks_exact_mut(coefficients * 3) {
-            for (rgb, sign) in splat.chunks_exact_mut(3).zip(HALF_TURN_X_SH) {
+            for (rgb, sign) in splat.as_chunks_mut::<3>().0.iter_mut().zip(HALF_TURN_X_SH) {
                 for value in rgb {
                     *value = f16::from_f32(value.to_f32() * sign);
                 }

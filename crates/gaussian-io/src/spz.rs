@@ -109,7 +109,7 @@ fn read_zstd(bytes: &[u8]) -> Result<Streams, DecodeError> {
         return Err(DecodeError::Malformed(format!("SPZ has {stream_count} streams, expected {present}")));
     }
     let mut streams = Vec::with_capacity(6);
-    for (entry, size) in toc.chunks_exact(TOC_ENTRY).zip(sizes) {
+    for (entry, size) in toc.as_chunks::<TOC_ENTRY>().0.iter().zip(sizes) {
         if u64_at(entry, 8) != size as u64 {
             return Err(DecodeError::Malformed("SPZ stream size does not match its splat count".into()));
         }

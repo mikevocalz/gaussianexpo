@@ -90,7 +90,6 @@ fn spz_with_a_custom_coordinate_system_is_refused() {
 }
 
 #[test]
-#[expect(clippy::float_cmp, reason = "these values are exact")]
 fn splat_records_decode() {
     let mut record = Vec::new();
     for value in [1.0_f32, 2.0, 3.0, 0.1, 0.2, 0.3] {

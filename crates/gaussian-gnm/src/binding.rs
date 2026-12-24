@@ -153,7 +153,6 @@ impl SurfaceBinding {
     /// Places every splat on the deformed mesh, in cloud order.
     ///
     /// A triangle that has collapsed gives `None`.
-    #[must_use]
     pub fn placements<'a>(
         &'a self,
         model: &'a GnmModel,

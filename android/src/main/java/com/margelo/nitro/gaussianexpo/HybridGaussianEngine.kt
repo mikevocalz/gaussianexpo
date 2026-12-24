@@ -1,13 +1,14 @@
 package com.margelo.nitro.gaussianexpo
 
-import com.margelo.nitro.core.Promise
-import com.margelo.nitro.core.HybridObject
-import com.margelo.nitro.gaussianexpo.HybridGaussianEngineSpec
+import androidx.annotation.Keep
+import com.facebook.proguard.annotations.DoNotStrip
 
 /**
  * Nitro v1 HybridObject. Rust C ABI linkage is isolated behind this adapter.
  * The methods fail closed until the Rust library is packaged for this ABI.
  */
+@DoNotStrip
+@Keep
 class HybridGaussianEngine : HybridGaussianEngineSpec() {
   override fun getAbiVersion(): Double = 1.0
 

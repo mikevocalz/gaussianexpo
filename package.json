@@ -12,7 +12,7 @@
     },
     "./package.json": "./package.json"
   },
-  "files": ["src", "lib", "ios", "android", "nitrogen", "nitro.json", "GaussianExpo.podspec", "include", "crates", "README.md", "LICENSE"],
+  "files": ["src", "lib", "ios", "android", "nitrogen", "nitro.json", "GaussianExpo.podspec", "include", "crates", "README.md"],
   "scripts": {
     "build": "bob build",
     "nitrogen": "nitrogen",
@@ -23,10 +23,12 @@
   "peerDependencies": {
     "react": "*",
     "react-native": "*",
+    "nitro-core": "*",
     "react-native-nitro-modules": "*",
     "expo": ">=59.0.0-0 <60"
   },
   "peerDependenciesMeta": {
+    "nitro-core": { "optional": true },
     "react-native-nitro-modules": { "optional": true }
   },
   "devDependencies": {

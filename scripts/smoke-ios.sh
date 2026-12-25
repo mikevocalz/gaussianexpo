@@ -20,23 +20,36 @@ print(newest["identifier"], phones(newest)[-1])
 echo "using $type with $runtime"
 device=$(xcrun simctl create smoke "$type" "$runtime")
 
-finish() {
-  local status=$?
-  xcrun simctl spawn "$device" log show --last 5m --style compact \
-    --predicate 'process == "GaussianExpoExample"' >smoke/ios.log 2>&1 || true
-  if [[ $status != 0 ]]; then
-    grep -iE 'error|fault|exception|javascript|metal|wgpu' smoke/ios.log | tail -60 || true
-    echo "--- the end of the app's log"
-    tail -40 smoke/ios.log || true
-    echo "--- what the app wrote"
-    cat smoke/ios-console.log || true
+# Artifacts need a sign-in to download, so everything that explains a failure is printed.
+explain() {
+  echo "--- the app's log"
+  xcrun simctl spawn "$device" log show --last 20m --style compact \
+    --predicate 'process == "GaussianExpoExample"' >smoke/ios.log 2>&1
+  grep -v '<compose failure' smoke/ios.log | tail -60
+  echo "--- what the app wrote"
+  cat smoke/ios-console.log
+  if kill -0 "$pid" 2>/dev/null; then
+    echo "--- what the app was doing"
+    sample GaussianExpoExample 2 -file smoke/sample.txt >/dev/null
+    grep -E 'Thread_|GaussianExpoExample\)|React\)|hermes' smoke/sample.txt | cut -c1-200 | head -150
+  else
     # The system writes the report some seconds after a crash.
     for _ in $(seq 10); do
       if compgen -G "$reports" >/dev/null; then break; fi
       sleep 3
     done
-    cp $reports smoke/ && python3 scripts/print-crash.py $reports || true
+    cp $reports smoke/ && python3 scripts/print-crash.py $reports
   fi
+  echo "--- the last screenshot, as a JPEG in base64"
+  sips -s format jpeg -Z 700 smoke/ios.png --out smoke/ios-small.jpg >/dev/null
+  base64 <smoke/ios-small.jpg | fold -w 200
+  echo "--- end"
+}
+
+finish() {
+  local status=$?
+  set +e
+  if [[ $status != 0 && -n ${pid:-} ]]; then explain 2>&1; fi
   xcrun simctl delete "$device"
 }
 trap finish EXIT

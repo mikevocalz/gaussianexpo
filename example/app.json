@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "GaussianExpo",
+    "name": "GaussianExpo Example",
     "slug": "gaussianexpo-example",
     "version": "0.1.0",
     "userInterfaceStyle": "dark",

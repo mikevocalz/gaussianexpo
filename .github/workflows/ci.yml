@@ -141,7 +141,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build \
-            -project GaussianExpo.xcodeproj -scheme GaussianExpo -configuration Release \
+            -project GaussianExpoExample.xcodeproj -scheme GaussianExpoExample -configuration Release \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             ARCHS=arm64 CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" \
             | grep -E '(error|warning: .*gaussian|BUILD|\*\*)' || { tail -100 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }

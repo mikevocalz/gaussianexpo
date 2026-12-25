@@ -8,10 +8,10 @@ app=com.mikevocalz.gaussianexpo.example
 runtime=$(xcrun simctl list runtimes iOS --json | python3 -c 'import json,sys; print([r for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"]][-1]["identifier"])')
 type=$(xcrun simctl list devicetypes --json | python3 -c 'import json,sys; print([t for t in json.load(sys.stdin)["devicetypes"] if t["name"].startswith("iPhone") and "Pro" in t["name"]][-1]["identifier"])')
 device=$(xcrun simctl create smoke "$type" "$runtime")
-trap 'xcrun simctl spawn "$device" log show --last 5m --predicate "process == \"GaussianExpo\"" >smoke/ios.log 2>&1 || true; xcrun simctl delete "$device"' EXIT
+trap 'xcrun simctl spawn "$device" log show --last 5m --predicate "process == \"GaussianExpoExample\"" >smoke/ios.log 2>&1 || true; xcrun simctl delete "$device"' EXIT
 
 xcrun simctl bootstatus "$device" -b
-xcrun simctl install "$device" example/ios/build/Build/Products/Release-iphonesimulator/GaussianExpo.app
+xcrun simctl install "$device" example/ios/build/Build/Products/Release-iphonesimulator/GaussianExpoExample.app
 xcrun simctl launch "$device" "$app"
 for _ in $(seq 45); do
   sleep 4

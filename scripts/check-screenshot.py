@@ -65,15 +65,24 @@ def center(path):
     ]
 
 
+def skin_share(path, samples):
+    share = sum(is_skin(*color) for color in samples) / len(samples)
+    print(f"{path}: {share:.0%} of the center is skin")
+    return share
+
+
 def main(path, later=None):
     samples = center(path)
-    skin = sum(is_skin(*color) for color in samples) / len(samples)
-    print(f"{path}: {skin:.0%} of the center is skin")
+    skin = skin_share(path, samples)
     if skin <= 0.2:
         return 1
     if later is None:
         return 0
-    pairs = list(zip(samples, center(later), strict=True))
+    later_samples = center(later)
+    # A dialog that covers the mannequin is not movement.
+    if abs(skin_share(later, later_samples) - skin) > 0.1:
+        return 1
+    pairs = list(zip(samples, later_samples, strict=True))
     moved = sum(max(abs(a - b) for a, b in zip(*pair)) > 16 for pair in pairs) / len(pairs)
     print(f"{later}: {moved:.1%} of the center has changed")
     return 0 if moved > 0.01 else 1

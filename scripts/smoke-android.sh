@@ -18,6 +18,10 @@ for _ in $(seq 45); do
     adb exec-out screencap -p >smoke/android-later.png
     if python3 scripts/check-screenshot.py smoke/android.png smoke/android-later.png; then exit 0; fi
   fi
+  if adb logcat -d | grep "ANR in $app"; then
+    echo "the app stopped responding" >&2
+    exit 1
+  fi
   adb shell pidof "$app" >/dev/null || { echo "the app crashed" >&2 && exit 1; }
 done
 echo "the persona did not appear and move" >&2

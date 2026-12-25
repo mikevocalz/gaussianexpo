@@ -71,7 +71,8 @@ export declare class GaussianScene extends HybridObject {
    * Attaches every splat to the rig's surface, using its current identity in the rest pose.
    *
    * Resolves to the largest distance from a splat to the surface, in metres. A large value
-   * usually means that the alignment is wrong.
+   * usually means that the alignment is wrong. Wait for it before changing the rig's identity or
+   * binding again.
    */
   bindToRig(rig: GnmRig, alignment?: Alignment): Promise<number>;
 

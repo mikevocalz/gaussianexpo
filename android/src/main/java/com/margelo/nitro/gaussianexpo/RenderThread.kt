@@ -27,15 +27,15 @@ internal class RenderThread(
     reporting {
       val surface = Surface(texture)
       try {
-        view = EngineView(surface).also {
-          it.resize(width, height)
-          it.setCamera(camera)
-          it.setScene(sceneId)
-        }
+        view = EngineView(surface)
       } finally {
         surface.release()
       }
     }
+    // One at a time, so that a bad camera or a released scene does not lose the view.
+    reporting { view?.resize(width, height) }
+    reporting { view?.setCamera(camera) }
+    showScene()
     schedule()
   }
 
@@ -53,7 +53,7 @@ internal class RenderThread(
     if (this.sceneId != sceneId) {
       this.sceneId = sceneId
       awaitingFirstFrame = sceneId != null
-      reporting { view?.setScene(sceneId) }
+      showScene()
     }
     if (this.camera != camera) {
       this.camera = camera
@@ -69,6 +69,15 @@ internal class RenderThread(
   fun shutDown() {
     handler.post(::closeView)
     thread.quitSafely()
+  }
+
+  private fun showScene() = reporting {
+    try {
+      view?.setScene(sceneId)
+    } catch (error: IllegalStateException) {
+      awaitingFirstFrame = false
+      throw error
+    }
   }
 
   private fun schedule() {

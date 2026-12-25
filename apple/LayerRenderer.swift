@@ -56,8 +56,7 @@ final class LayerRenderer: @unchecked Sendable {
       guard let view else { return }
       if self.scene != scene {
         self.scene = scene
-        awaitsFirstFrame = scene != 0
-        report(gaussian_view_set_scene(view, scene))
+        awaitsFirstFrame = report(gaussian_view_set_scene(view, scene)) && scene != 0
       }
       setCamera(camera, on: view)
     }
@@ -104,10 +103,11 @@ final class LayerRenderer: @unchecked Sendable {
     report(gaussian_view_set_camera(view, &engineCamera))
   }
 
-  /// Must directly follow the call that returned `status`.
-  private func report(_ status: GaussianStatus) {
-    if status != GaussianStatus_Ok {
-      onError?(String(cString: gaussian_last_error()))
-    }
+  /// Returns whether the call worked. Must directly follow the call that returned `status`.
+  @discardableResult
+  private func report(_ status: GaussianStatus) -> Bool {
+    guard status != GaussianStatus_Ok else { return true }
+    onError?(String(cString: gaussian_last_error()))
+    return false
   }
 }

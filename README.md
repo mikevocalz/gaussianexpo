@@ -34,6 +34,30 @@ loads them from the app bundle and animates them.
 - `scene.setRegionOpacity('left-hand', 0)` hides a hand while it is not tracked.
 - `GaussianView` also draws scenes that have no rig.
 
+### Move it off the JavaScript thread
+
+A rig can be used from any [Worklets](https://docs.swmansion.com/react-native-worklets/) runtime, so a busy
+JavaScript thread does not stop the persona. `gaussianexpo` does not depend on Worklets; install it in your app.
+
+```ts
+import { scheduleOnUI } from 'react-native-worklets';
+
+scheduleOnUI(() => {
+  'worklet';
+  const rotations = new Float32Array(rig.jointNames.length * 3);
+  requestAnimationFrame(function draw(time) {
+    // Fill `rotations` for this frame.
+    rig.setRotations(rotations.buffer);
+    requestAnimationFrame(draw);
+  });
+});
+```
+
+The example does this with [Bundle Mode](https://docs.swmansion.com/react-native-worklets/docs/bundleMode/setup/),
+set up in its [`babel.config.js`](example/babel.config.js) and [`metro.config.js`](example/metro.config.js). It
+uses Worklets 0.15, which needs no Metro patches. Expo SDK 59 suggests 0.14.1, so the example leaves
+Worklets out of Expo's version check.
+
 ## How it works
 
 | Crate | Does |

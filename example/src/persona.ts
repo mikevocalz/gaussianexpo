@@ -1,6 +1,7 @@
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import { GaussianScene, GnmRig } from 'gaussianexpo';
+import { createSynchronizable, isBundleModeEnabled, scheduleOnUI, type Synchronizable } from 'react-native-worklets';
 import mannequin from '../assets/mannequin.splat';
 import personaRig from '../assets/persona.gnmpack';
 
@@ -37,8 +38,20 @@ const RAISED_HANDS: Record<string, [number, number, number]> = {
 /** First two components of GNM's lower-face expression region. */
 const LOWER_FACE = [200, 201] as const;
 
-/** Moves the head, hands and mouth until the returned function is called. */
+/** Moves the head, hands and mouth on the UI thread until the returned function is called. */
 export function animatePersona({ rig }: Persona): () => void {
+  if (!isBundleModeEnabled()) throw new Error('Bundle Mode is off. Restart Metro with --clear.');
+  const isRunning = createSynchronizable(true);
+  scheduleOnUI(animate, rig, isRunning);
+  return () => isRunning.setBlocking(false);
+}
+
+/**
+ * Runs once per frame on the UI runtime, so the persona keeps moving while JavaScript is busy. The
+ * rig is the same native object there, and only the two parameter buffers are created.
+ */
+function animate(rig: GnmRig, isRunning: Synchronizable<boolean>) {
+  'worklet';
   const joints = new Map(rig.jointNames.map((name, index) => [name, index * 3]));
   const rotations = new Float32Array(joints.size * 3);
   const expression = new Float32Array(rig.expressionCount);
@@ -50,7 +63,8 @@ export function animatePersona({ rig }: Persona): () => void {
   for (const [joint, angles] of Object.entries(RAISED_HANDS)) rotate(joint, ...angles);
   const fingers = [...joints.keys()].filter((name) => /_hand_(index|middle|ring|pinky)_[1-3]$/.test(name));
 
-  let frame = requestAnimationFrame(function animate(time) {
+  requestAnimationFrame(function draw(time) {
+    if (!isRunning.getBlocking()) return;
     const seconds = time / 1000;
     rotate('head', 0.08 * Math.sin(seconds * 0.7), 0, 0.3 * Math.sin(seconds * 0.5));
     rotate('neck', 0, 0, 0.12 * Math.sin(seconds * 0.5));
@@ -61,7 +75,6 @@ export function animatePersona({ rig }: Persona): () => void {
 
     rig.setRotations(rotations.buffer);
     rig.setExpression(expression.buffer);
-    frame = requestAnimationFrame(animate);
+    requestAnimationFrame(draw);
   });
-  return () => cancelAnimationFrame(frame);
 }

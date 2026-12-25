@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the example on a new simulator and checks that it draws the persona.
+# Starts the example on a new simulator and checks that it draws the persona and moves it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p smoke
@@ -16,7 +16,12 @@ xcrun simctl launch "$device" "$app"
 for _ in $(seq 45); do
   sleep 4
   xcrun simctl io "$device" screenshot smoke/ios.png
-  if python3 scripts/check-screenshot.py smoke/ios.png; then exit 0; fi
+  if python3 scripts/check-screenshot.py smoke/ios.png; then
+    # Only the worklet on the UI thread moves the persona.
+    sleep 2
+    xcrun simctl io "$device" screenshot smoke/ios-later.png
+    if python3 scripts/check-screenshot.py smoke/ios.png smoke/ios-later.png; then exit 0; fi
+  fi
 done
-echo "the persona did not appear" >&2
+echo "the persona did not appear and move" >&2
 exit 1

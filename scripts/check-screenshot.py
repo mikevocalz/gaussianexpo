@@ -1,5 +1,7 @@
 """Exits with 0 if a screenshot of the example shows the mannequin.
 
+With a second, later screenshot, it also checks that the mannequin has moved.
+
 It needs only the standard library, because CI images do not agree on packages.
 """
 
@@ -52,18 +54,30 @@ def is_skin(r, g, b):
     return r > 70 and r > g * 1.2 and g > b
 
 
-def main(path):
+def center(path):
+    """Returns the colors of a grid of pixels in the middle of a screenshot."""
     width, height, size, rows = read_png(path)
     step = size // (3 if size in (3, 6) else 4)
-    samples = [
-        is_skin(rows[y][x * size], rows[y][x * size + step], rows[y][x * size + 2 * step])
+    return [
+        [rows[y][x * size + channel * step] for channel in range(3)]
         for y in range(height // 4, height * 3 // 4, 8)
         for x in range(width // 4, width * 3 // 4, 8)
     ]
-    share = sum(samples) / len(samples)
-    print(f"{path}: {share:.0%} of the center is skin")
-    return 0 if share > 0.2 else 1
+
+
+def main(path, later=None):
+    samples = center(path)
+    skin = sum(is_skin(*color) for color in samples) / len(samples)
+    print(f"{path}: {skin:.0%} of the center is skin")
+    if skin <= 0.2:
+        return 1
+    if later is None:
+        return 0
+    pairs = list(zip(samples, center(later), strict=True))
+    moved = sum(max(abs(a - b) for a, b in zip(*pair)) > 16 for pair in pairs) / len(pairs)
+    print(f"{later}: {moved:.1%} of the center has changed")
+    return 0 if moved > 0.01 else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(*sys.argv[1:]))

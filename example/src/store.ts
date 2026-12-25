@@ -33,7 +33,10 @@ export const useExample = create<ExampleState>()((set, get) => ({
   },
 
   setDrawn: () => set({ isDrawn: true }),
-  fail: (error) => set({ error }),
+  fail: (error) => {
+    console.error(error);
+    set({ error });
+  },
 
   toggleHands: () => {
     const { persona, areHandsVisible } = get();

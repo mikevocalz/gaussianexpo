@@ -60,8 +60,8 @@ Use a development client. Expo Go cannot load this native module.
 
 ## Platform status
 
-- **Android:** CI builds the Rust engine, prebuilds and compiles the example, launches it on an API 35 emulator, and checks a rendered persona screenshot. The pinned Nitro nightly requires example/plugins/with-nitro-folly-flags.js with RN 0.89.1.
-- **iOS:** the engine is built as an XCFramework and CI attempts to build and launch the Expo simulator app. The implementation PR reports that the iOS app job has not passed. Treat iOS app integration as unverified until the current Actions run is green.
+- **Android:** CI builds the Rust engine, prebuilds and compiles the example, launches it on an API 35 emulator, and checks that the persona appears and moves. The emulator draws on the CPU, so CI gives it 20,000 splats instead of 200,000. The pinned Nitro nightly requires example/plugins/with-nitro-folly-flags.js with RN 0.89.1.
+- **iOS:** CI builds the engine as an XCFramework, builds the example with Xcode 27, launches it on a simulator, and checks that the persona appears and moves.
 - **Physical devices:** no published real-device performance or memory measurements yet.
 
 ## Consuming from another app

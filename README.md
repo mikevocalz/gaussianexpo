@@ -6,7 +6,7 @@ GaussianExpo decodes Gaussian-splat assets in Rust, optionally attaches them to 
 
 ![A mannequin made of 200,000 splats, at rest and posed by GNM](docs/persona.jpg)
 
-> **Status:** active implementation / pre-release. Android example rendering is exercised by CI; the iOS app integration still needs a passing end-to-end CI run and physical-device validation. Nitro v1 is a prerelease dependency. See [platform support](docs/installation.md#platform-status) before integrating.
+> **Status:** active implementation / pre-release. CI builds the example, launches it on an Android emulator and an iOS simulator, and checks that the persona appears and moves. It has not been validated on physical devices. Nitro v1 is a prerelease dependency. See [platform support](docs/installation.md#platform-status) before integrating.
 
 ## Features
 
@@ -127,7 +127,7 @@ npm run typecheck
 npm run build
 ~~~
 
-The CI workflow additionally builds the Android example, launches it in an emulator and checks a screenshot. The iOS job builds the engine and attempts a simulator app smoke test. Check [Actions](https://github.com/mikevocalz/gaussianexpo/actions) for current results; a Rust test pass alone does not prove both native app integrations work.
+The CI workflow additionally builds the example for Android and iOS, launches it in an emulator and a simulator, and checks from screenshots that the persona appears and moves. Check [Actions](https://github.com/mikevocalz/gaussianexpo/actions) for current results; a Rust test pass alone does not prove both native app integrations work.
 
 ## Current limitations
 

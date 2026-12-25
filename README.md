@@ -70,7 +70,7 @@ the full body still apply.
 ## Develop
 
 You need Rust, Node 22.13 or newer, and [cargo-ndk](https://github.com/bbqsrc/cargo-ndk) with an NDK for
-Android or Xcode 26 or newer for iOS.
+Android or Xcode 27 or newer for iOS, because Nitro v1 needs Swift 6.4.
 
 ```sh
 npm install

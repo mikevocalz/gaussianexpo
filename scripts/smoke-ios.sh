@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p smoke
 
 app=com.mikevocalz.gaussianexpo.example
+reports="$HOME/Library/Logs/DiagnosticReports/GaussianExpoExample*.ips"
 read -r runtime type < <(xcrun simctl list runtimes iOS --json | python3 -c '
 import json, sys
 runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"]]
@@ -21,7 +22,16 @@ finish() {
     --predicate 'process == "GaussianExpoExample"' >smoke/ios.log 2>&1 || true
   if [[ $status != 0 ]]; then
     grep -iE 'error|fault|exception|javascript|metal|wgpu' smoke/ios.log | tail -60 || true
-    find ~/Library/Logs/DiagnosticReports -name 'GaussianExpoExample*' -exec head -c 6000 {} \; || true
+    echo "--- the end of the app's log"
+    tail -40 smoke/ios.log || true
+    echo "--- what the app wrote"
+    cat smoke/ios-console.log || true
+    # The system writes the report some seconds after a crash.
+    for _ in $(seq 10); do
+      if compgen -G "$reports" >/dev/null; then break; fi
+      sleep 3
+    done
+    cp $reports smoke/ && python3 scripts/print-crash.py $reports || true
   fi
   xcrun simctl delete "$device"
 }
@@ -29,11 +39,12 @@ trap finish EXIT
 
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" example/ios/build/Build/Products/Release-iphonesimulator/GaussianExpoExample.app
-pid=$(xcrun simctl launch "$device" "$app" | awk '{ print $NF }')
+# Prints what the app writes, and ends when the app does.
+SIMCTL_CHILD_RUST_BACKTRACE=1 xcrun simctl launch --console "$device" "$app" >smoke/ios-console.log 2>&1 &
+pid=$!
 for _ in $(seq 45); do
   sleep 4
-  # Simulator apps are processes of the Mac.
-  kill -0 "$pid" 2>/dev/null || { echo "the app crashed" >&2 && exit 1; }
+  kill -0 "$pid" 2>/dev/null || { echo "the app stopped" >&2 && exit 1; }
   xcrun simctl io "$device" screenshot smoke/ios.png
   python3 scripts/check-screenshot.py smoke/ios.png || continue
   # Only the worklet on the UI thread moves the persona.

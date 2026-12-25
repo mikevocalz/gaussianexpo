@@ -6,23 +6,39 @@ mkdir -p smoke
 trap 'adb logcat -d >smoke/android.log' EXIT
 
 app=com.mikevocalz.gaussianexpo.example
+
+# Drawing in software keeps the emulator so busy that it can drop its adb connection for a moment.
+# Then nothing is known about the app, so only an answer without a process counts as a crash.
+has_crashed() {
+  local answer
+  timeout 60 adb wait-for-device || return 1
+  answer=$(adb shell "echo connected; pidof $app || true") || return 1
+  [[ "$answer" == connected ]]
+}
+
+# A quarter of the pixels, because the CPU draws them.
+adb shell wm size 540x1200
+adb shell wm density 210
 adb install -r example/android/app/build/outputs/apk/release/app-release.apk
 adb logcat -c
 adb shell am start -W -n "$app/.MainActivity"
 for _ in $(seq 45); do
   sleep 4
-  adb exec-out screencap -p >smoke/android.png
-  if python3 scripts/check-screenshot.py smoke/android.png; then
-    # Only the worklet on the UI thread moves the persona.
-    sleep 2
-    adb exec-out screencap -p >smoke/android-later.png
-    if python3 scripts/check-screenshot.py smoke/android.png smoke/android-later.png; then exit 0; fi
+  if has_crashed; then
+    echo "the app crashed" >&2
+    adb logcat -d -b crash | tail -60 >&2
+    exit 1
   fi
   if adb logcat -d | grep "ANR in $app"; then
     echo "the app stopped responding" >&2
     exit 1
   fi
-  adb shell pidof "$app" >/dev/null || { echo "the app crashed" >&2 && exit 1; }
+  adb exec-out screencap -p >smoke/android.png || continue
+  python3 scripts/check-screenshot.py smoke/android.png || continue
+  # Only the worklet on the UI thread moves the persona.
+  sleep 2
+  adb exec-out screencap -p >smoke/android-later.png || continue
+  if python3 scripts/check-screenshot.py smoke/android.png smoke/android-later.png; then exit 0; fi
 done
 echo "the persona did not appear and move" >&2
 exit 1

@@ -112,13 +112,13 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Decoded, DecodeError> {
     let start = elements[..index].iter().try_fold(0_usize, |sum, e| {
         e.count.checked_mul(e.stride).and_then(|size| sum.checked_add(size)).ok_or_else(overflow)
     })?;
-    let length = check_count(vertex.count)?.checked_mul(vertex.stride).ok_or_else(overflow)?;
+    let length = check_count(vertex.count, degree)?.checked_mul(vertex.stride).ok_or_else(overflow)?;
     let records = body
         .get(start..)
         .and_then(|rest| rest.get(..length))
         .ok_or(DecodeError::Truncated("PLY vertex data"))?;
 
-    let mut cloud = GaussianCloud::with_capacity(degree, vertex.count);
+    let mut cloud = GaussianCloud::try_with_capacity(degree, vertex.count)?;
     let mut rest = vec![0.0; rest_offsets.len()];
     let mut skipped = 0;
     for record in records.chunks_exact(vertex.stride) {

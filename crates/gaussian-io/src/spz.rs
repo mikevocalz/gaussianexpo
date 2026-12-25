@@ -33,7 +33,7 @@ struct Streams {
 
 pub(crate) fn decode(bytes: &[u8]) -> Result<Decoded, DecodeError> {
     let streams = if bytes.starts_with(&[0x1f, 0x8b]) { read_gzip(bytes)? } else { read_zstd(bytes)? };
-    Ok(unpack(&streams))
+    unpack(&streams)
 }
 
 /// Byte length of each stream, in file order.
@@ -51,7 +51,7 @@ fn check_header(magic: u32, count: u32, sh_degree: u8, fractional_bits: u8) -> R
     if fractional_bits > 23 {
         return Err(DecodeError::Malformed(format!("SPZ has {fractional_bits} fractional bits")));
     }
-    check_count(count as usize)
+    check_count(count as usize, sh_degree)
 }
 
 fn read_gzip(bytes: &[u8]) -> Result<Streams, DecodeError> {
@@ -153,14 +153,14 @@ fn check_extensions(mut records: &[u8]) -> Result<(), DecodeError> {
     Ok(())
 }
 
-fn unpack(streams: &Streams) -> Decoded {
+fn unpack(streams: &Streams) -> Result<Decoded, DecodeError> {
     let degree = streams.sh_degree.min(MAX_SH_DEGREE);
     let stored = sh_rest_coefficients(streams.sh_degree) * 3;
     let kept = sh_rest_coefficients(degree) * 3;
     let position_scale = 1.0 / (1_u32 << streams.fractional_bits) as f32;
     let rotation_bytes = streams.rotations.len() / streams.count.max(1);
 
-    let mut cloud = GaussianCloud::with_capacity(degree, streams.count);
+    let mut cloud = GaussianCloud::try_with_capacity(degree, streams.count)?;
     let mut rest = vec![0.0; kept];
     let mut skipped = 0;
     for i in 0..streams.count {
@@ -186,7 +186,7 @@ fn unpack(streams: &Streams) -> Decoded {
         };
         skipped += usize::from(cloud.push(splat, &rest).is_err());
     }
-    Decoded { cloud, skipped }
+    Ok(Decoded { cloud, skipped })
 }
 
 fn first_three(bytes: [u8; 3]) -> [f32; 4] {

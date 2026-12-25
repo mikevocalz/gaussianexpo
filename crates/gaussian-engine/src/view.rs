@@ -27,7 +27,7 @@ impl Lens {
 
     /// Faces the front of `scene` from far enough to see all of it.
     pub fn framing(scene: &Scene) -> Self {
-        let bounds = scene.bounds();
+        let bounds = scene.placed_bounds();
         let radius = (bounds.min.distance(bounds.max) * 0.5).max(1e-3);
         let target = bounds.min.midpoint(bounds.max);
         let vertical_fov = 0.7_f32;
@@ -108,6 +108,8 @@ impl View {
     /// # Errors
     /// Returns an error when the GPU fails. The view must then be recreated.
     pub fn render(&mut self) -> Result<RenderOutcome, RenderError> {
+        // A still scene draws nothing, so this is where a late GPU error would be seen.
+        self.surface.check()?;
         self.dirty |= self.sync.sync(self.surface.renderer(), self.scene.as_deref())?;
         if !self.dirty {
             return Ok(RenderOutcome::Unchanged);

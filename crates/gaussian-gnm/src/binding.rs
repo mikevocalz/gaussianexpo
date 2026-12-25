@@ -1,5 +1,5 @@
 use gaussian_core::{
-    GaussianCloud,
+    Bounds, GaussianCloud,
     glam::{Mat3, Quat, Vec3},
 };
 
@@ -62,6 +62,7 @@ pub struct SurfaceBinding {
     anchors: Vec<Anchor>,
     fade: Vec<f32>,
     regions: Vec<Region>,
+    bounds: Bounds,
     max_distance: f32,
 }
 
@@ -109,10 +110,13 @@ impl SurfaceBinding {
             anchors: Vec::with_capacity(cloud.len()),
             fade: Vec::with_capacity(cloud.len()),
             regions: Vec::with_capacity(cloud.len()),
+            bounds: Bounds { min: Vec3::INFINITY, max: Vec3::NEG_INFINITY },
             max_distance: 0.0,
         };
         for splat in cloud.splats() {
             let position = rotation * (Vec3::from(splat.position) * alignment.scale) + alignment.translation;
+            binding.bounds.min = binding.bounds.min.min(position);
+            binding.bounds.max = binding.bounds.max.max(position);
             let nearest = tree.nearest(position);
             let [a, b, c] = model.triangles[nearest.triangle as usize].map(|v| v as usize);
             let triangle = [a, b, c].map(|v| vertices[v]);
@@ -142,6 +146,12 @@ impl SurfaceBinding {
     #[must_use]
     pub fn regions(&self) -> &[Region] {
         &self.regions
+    }
+
+    /// Bounds of the splat centers after alignment, in the pose that the cloud was bound in.
+    #[must_use]
+    pub fn bounds(&self) -> Bounds {
+        self.bounds
     }
 
     /// Largest distance between a splat and the surface it is bound to, in metres.
@@ -387,11 +397,13 @@ mod tests {
             translation: Vec3::new(0.1, 0.2, 0.3),
         };
         let binding = SurfaceBinding::new(&cloud, &model, &model.template, alignment).unwrap();
+        let Bounds { min, max } = binding.bounds();
         for (splat, placement) in cloud.splats().iter().zip(binding.placements(&model, &model.template)) {
             let position =
                 alignment.rotation * Vec3::from(splat.position) * alignment.scale + alignment.translation;
             let rotation = alignment.rotation * Quat::from_array(splat.rotation);
             assert_placed(placement.unwrap(), position, rotation, alignment.scale);
+            assert_eq!(position.clamp(min, max), position);
         }
         let broken = Alignment { scale: 0.0, ..alignment };
         assert!(matches!(

@@ -1,3 +1,5 @@
+use std::collections::TryReserveError;
+
 use glam::{Quat, Vec3};
 use half::f16;
 
@@ -43,6 +45,26 @@ impl GaussianCloud {
             sh_degree,
             sh_rest: Vec::with_capacity(capacity * sh_rest_coefficients(sh_degree) * 3),
         }
+    }
+
+    /// Like [`Self::with_capacity`], for a size that comes from untrusted input.
+    ///
+    /// # Errors
+    /// Returns an error when there is not enough memory.
+    pub fn try_with_capacity(sh_degree: u8, capacity: usize) -> Result<Self, TryReserveError> {
+        let mut cloud = Self::with_capacity(sh_degree, 0);
+        cloud.splats.try_reserve_exact(capacity)?;
+        cloud
+            .sh_rest
+            .try_reserve_exact(capacity.saturating_mul(sh_rest_coefficients(cloud.sh_degree) * 3))?;
+        Ok(cloud)
+    }
+
+    /// Bytes that a cloud of this size takes.
+    #[must_use]
+    pub fn size_in_bytes(sh_degree: u8, count: usize) -> usize {
+        let sh_rest = sh_rest_coefficients(sh_degree.min(MAX_SH_DEGREE)) * 3 * size_of::<f16>();
+        count.saturating_mul(size_of::<GaussianSplat>() + sh_rest)
     }
 
     /// Number of splats.

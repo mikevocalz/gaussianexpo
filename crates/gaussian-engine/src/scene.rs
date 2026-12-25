@@ -79,11 +79,18 @@ impl Scene {
         self.bounds
     }
 
+    /// Bounds of the cloud where it is drawn: aligned to its rig in the rest pose, if it has one.
+    #[must_use]
+    pub fn placed_bounds(&self) -> Bounds {
+        self.state().attachment.as_ref().map_or(self.bounds, |attachment| attachment.binding.bounds())
+    }
+
     fn state(&self) -> MutexGuard<'_, SceneState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Attaches the cloud to `rig`, matching it to the rig's current identity in the rest pose.
+    /// Attaches the cloud to `rig`, matching it to the identity that the rig has while this runs,
+    /// in the rest pose.
     ///
     /// Returns the largest distance from a splat to the surface, in metres. A large value
     /// means that the alignment is wrong.

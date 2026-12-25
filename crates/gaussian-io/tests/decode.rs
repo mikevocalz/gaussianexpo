@@ -74,7 +74,11 @@ fn false_splat_counts_are_rejected_before_allocating() {
     spz[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
     assert!(matches!(decode(&spz, None, SourceAxes::YUp), Err(DecodeError::TooLarge(_))));
 
-    let ply = String::from_utf8_lossy(&PLY[..60]).replace("vertex 100", "vertex 9999999");
+    // Under the limit for degree 0, but not with the view-dependent colour that this file has.
+    spz[8..12].copy_from_slice(&5_000_000_u32.to_le_bytes());
+    assert!(matches!(decode(&spz, None, SourceAxes::YUp), Err(DecodeError::TooLarge(5_000_000))));
+
+    let ply = String::from_utf8_lossy(&PLY[..60]).replace("vertex 100", "vertex 3333333");
     let ply = [ply.as_bytes(), &PLY[60..]].concat();
     assert!(matches!(decode(&ply, None, SourceAxes::YUp), Err(DecodeError::Truncated(_))));
 }

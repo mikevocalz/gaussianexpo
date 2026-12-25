@@ -107,12 +107,20 @@ impl SurfaceRenderer {
         [self.config.width, self.config.height]
     }
 
+    /// Fails if the GPU has failed since the renderer was created.
+    ///
+    /// # Errors
+    /// Returns the first GPU error. The renderer must then be recreated.
+    pub fn check(&self) -> Result<(), RenderError> {
+        self.renderer.check()
+    }
+
     /// Draws and presents one frame over `background`, a straight-alpha colour.
     ///
     /// # Errors
     /// Returns an error when the GPU fails. The renderer must then be recreated.
     pub fn render(&mut self, camera: &Camera, background: [f32; 4]) -> Result<FrameOutcome, RenderError> {
-        self.renderer.check()?;
+        self.check()?;
         if !self.configured {
             self.surface.configure(self.renderer.device(), &self.config);
             self.configured = true;
@@ -135,6 +143,7 @@ impl SurfaceRenderer {
         let view = texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
         self.renderer.draw(&view, self.size(), camera, background);
         self.renderer.queue().present(texture);
+        self.check()?;
         Ok(FrameOutcome::Presented)
     }
 }

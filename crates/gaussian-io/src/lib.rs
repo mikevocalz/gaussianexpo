@@ -1,16 +1,20 @@
 //! Decoders for PLY, SPZ and `.splat` Gaussian clouds.
 //!
 //! Input is treated as untrusted. Sizes that a header claims are checked against the
-//! bytes that are present before anything is allocated.
+//! bytes that are present before anything is allocated. A small compressed file can hold a
+//! huge cloud, so [`MAX_CLOUD_BYTES`] also limits the decoded size.
 
 mod ply;
 mod splat;
 mod spz;
 
+use std::collections::TryReserveError;
+
 use gaussian_core::{GaussianCloud, SourceAxes};
 
-/// Largest cloud that a decoder accepts.
-pub const MAX_SPLATS: usize = 10_000_000;
+/// Memory that a decoded cloud may take. It fits 3.6 million splats of degree 3, or 9.5 million of
+/// degree 0.
+pub const MAX_CLOUD_BYTES: usize = 512 << 20;
 
 /// A supported file format.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -59,9 +63,12 @@ pub enum DecodeError {
     /// The file is valid but uses something this decoder does not support.
     #[error("unsupported file: {0}")]
     Unsupported(String),
-    /// The file claims more splats than [`MAX_SPLATS`].
-    #[error("file has {0} splats; the limit is {MAX_SPLATS}")]
+    /// The file claims more splats than fit in [`MAX_CLOUD_BYTES`].
+    #[error("file has {0} splats, which need more than {limit} MiB", limit = MAX_CLOUD_BYTES >> 20)]
     TooLarge(usize),
+    /// The device has too little memory for the cloud.
+    #[error("not enough memory for the splats")]
+    OutOfMemory(#[from] TryReserveError),
     /// No splat in the file is usable.
     #[error("file has no valid splats")]
     Empty,
@@ -89,8 +96,11 @@ pub fn decode(bytes: &[u8], format: Option<Format>, axes: SourceAxes) -> Result<
     Ok(decoded)
 }
 
-fn check_count(count: usize) -> Result<usize, DecodeError> {
-    if count > MAX_SPLATS { Err(DecodeError::TooLarge(count)) } else { Ok(count) }
+fn check_count(count: usize, sh_degree: u8) -> Result<usize, DecodeError> {
+    if GaussianCloud::size_in_bytes(sh_degree, count) > MAX_CLOUD_BYTES {
+        return Err(DecodeError::TooLarge(count));
+    }
+    Ok(count)
 }
 
 fn sigmoid(value: f32) -> f32 {

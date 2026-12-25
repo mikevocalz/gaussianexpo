@@ -64,25 +64,28 @@ The runtime flow is: read bytes, decode a scene, load a GNM rig, bind the cloud 
 ~~~tsx
 import { GaussianScene, GnmRig, GaussianView } from 'gaussianexpo';
 
-// splatBytes and rigBytes are ArrayBuffers from your app's asset layer.
-const [scene, setScene] = useState<GaussianScene>();
+// Keep the native scene in Zustand; load bytes in your app's asset layer.
+import { create } from 'zustand';
 
-useEffect(() => {
-  let cancelled = false;
-  async function load() {
-    const [nextScene, rig] = await Promise.all([
+type PersonaState = { scene?: GaussianScene; load: (splatBytes: ArrayBuffer, rigBytes: ArrayBuffer) => Promise<void> };
+const usePersona = create<PersonaState>()((set) => ({
+  load: async (splatBytes, rigBytes) => {
+    const [scene, rig] = await Promise.all([
       GaussianScene.load(splatBytes, { format: 'splat', upAxis: 'y-up' }),
       GnmRig.load(rigBytes),
     ]);
-    const maxDistance = await nextScene.bindToRig(rig);
+    const maxDistance = await scene.bindToRig(rig);
     console.info('Maximum splat-to-surface distance (m):', maxDistance);
-    if (!cancelled) setScene(nextScene);
-  }
-  void load();
-  return () => { cancelled = true; };
-}, [splatBytes, rigBytes]);
+    set({ scene });
+  },
+}));
 
-return <GaussianView style={{ flex: 1 }} scene={scene} onError={console.error} />;
+function PersonaScreen() {
+  const scene = usePersona((state) => state.scene);
+  return <GaussianView style={{ flex: 1 }} scene={scene} onError={console.error} />;
+}
+
+// Call usePersona.getState().load(splatBytes, rigBytes) from your asset-loading flow.
 ~~~
 
 This is an illustrative component flow; define the byte-loading and state layer in your app. The complete working asset loader and animation loop live in [the example persona module](example/src/persona.ts) and [example app](example/src/App.tsx).

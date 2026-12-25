@@ -9,9 +9,13 @@ reports="$HOME/Library/Logs/DiagnosticReports/GaussianExpoExample*.ips"
 read -r runtime type < <(xcrun simctl list runtimes iOS --json | python3 -c '
 import json, sys
 runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"]]
-newest = max(runtimes, key=lambda r: [int(part) for part in r["version"].split(".")])
-phones = [t for t in newest["supportedDeviceTypes"] if t["productFamily"] == "iPhone"]
-print(newest["identifier"], phones[-1]["identifier"])
+def phones(runtime):
+    return [t["identifier"] for t in runtime["supportedDeviceTypes"] if t["productFamily"] == "iPhone"]
+def version(runtime):
+    return [int(part) for part in runtime["version"].split(".")]
+# Some runtimes exist for one unusual phone only, such as one with two screens.
+newest = max(runtimes, key=lambda r: (version(r), len(phones(r))))
+print(newest["identifier"], phones(newest)[-1])
 ')
 echo "using $type with $runtime"
 device=$(xcrun simctl create smoke "$type" "$runtime")

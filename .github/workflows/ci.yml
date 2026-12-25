@@ -143,6 +143,7 @@ jobs:
           xcodebuild build \
             -project GaussianExpoExample.xcodeproj -scheme GaussianExpoExample -configuration Release \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
             ARCHS=arm64 CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" \
             | grep -E '(error|warning: .*gaussian|BUILD|\*\*)' || { tail -100 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
         working-directory: example/ios

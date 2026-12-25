@@ -109,7 +109,8 @@ npm run android                    # or: npm run ios
 ```
 
 Nitro v1 and this package build for iOS with Swift Package Manager only. `npm run ios:setup` in the example
-shows how to switch an Expo app to it.
+shows how to switch an Expo app to it. It needs [CocoaPods](https://cocoapods.org) once, to take the
+CocoaPods build steps out of the project that Expo generates.
 
 - `npm test` runs the engine's tests. The renderer's need a Vulkan or Metal device; Mesa's lavapipe works.
 - `npm run specs` regenerates the Nitro bindings, and `npm run header` the C header. CI fails if either is stale.

@@ -19,14 +19,13 @@ export const useExample = create<ExampleState>()((set, get) => ({
   start: () => {
     let isStopped = false;
     let stopAnimation: (() => void) | undefined;
-    loadPersona().then(
-      (persona) => {
+    loadPersona()
+      .then((persona) => {
         if (isStopped) return;
         set({ persona });
         stopAnimation = animatePersona(persona);
-      },
-      (error: unknown) => get().fail(error instanceof Error ? error.message : String(error)),
-    );
+      })
+      .catch((error: unknown) => get().fail(error instanceof Error ? error.message : String(error)));
     return () => {
       isStopped = true;
       stopAnimation?.();

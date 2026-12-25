@@ -16,9 +16,6 @@ has_crashed() {
   [[ "$answer" == connected ]]
 }
 
-# A quarter of the pixels, because the CPU draws them.
-adb shell wm size 540x1200
-adb shell wm density 210
 adb install -r example/android/app/build/outputs/apk/release/app-release.apk
 adb logcat -c
 adb shell am start -W -n "$app/.MainActivity"
@@ -41,4 +38,7 @@ for _ in $(seq 45); do
   if python3 scripts/check-screenshot.py smoke/android.png smoke/android-later.png; then exit 0; fi
 done
 echo "the persona did not appear and move" >&2
+adb logcat -d -s ReactNativeJS AndroidRuntime | tail -40 >&2
+echo "text on the screen:" >&2
+adb exec-out uiautomator dump /dev/tty | grep -o ' text="[^"]\+"' >&2 || true
 exit 1

@@ -7,7 +7,7 @@ use std::{error::Error, fs, io::Cursor, process::ExitCode};
 use gaussian_core::glam::{Mat3, Quat, Vec3};
 use gaussian_gnm::{GnmModel, GnmState, read_vertex_groups};
 
-const SPLATS: usize = 200_000;
+const DEFAULT_SPLATS: usize = 200_000;
 const SKIN: Vec3 = Vec3::new(0.62, 0.42, 0.32);
 const GROUPS: [&str; 9] =
     ["head", "eye_exteriors", "scleras", "irises", "pupils", "teeth", "tongue", "upper_lip", "lower_lip"];
@@ -25,7 +25,7 @@ impl Random {
     }
 }
 
-fn run(input: &str, output: &str) -> Result<(), Box<dyn Error>> {
+fn run(input: &str, output: &str, splats: usize) -> Result<(), Box<dyn Error>> {
     let bytes = fs::read(input)?;
     let body = GnmModel::from_npz(Cursor::new(&bytes))?;
     let groups = read_vertex_groups(Cursor::new(&bytes), GROUPS)?;
@@ -67,10 +67,10 @@ fn run(input: &str, output: &str) -> Result<(), Box<dyn Error>> {
     let total: f32 = weighted.iter().map(|(_, area, density)| area * density).sum();
 
     let mut random = Random(4);
-    let mut file = Vec::with_capacity(SPLATS * 32);
+    let mut file = Vec::with_capacity(splats * 32);
     let mut budget = 0.0;
     for (triangle, area, density) in weighted {
-        budget += area * density / total * SPLATS as f32;
+        budget += area * density / total * splats as f32;
         while budget >= 1.0 {
             budget -= 1.0;
             let (mut v, mut w) = (random.unit(), random.unit());
@@ -95,7 +95,7 @@ fn run(input: &str, output: &str) -> Result<(), Box<dyn Error>> {
             let fill = normal.dot(Vec3::new(-0.8, 0.1, 0.5).normalize()).max(0.0);
             color *= 0.6 + 0.46 * key + 0.12 * fill;
 
-            let spread = 1.1 * (total / (density * SPLATS as f32)).sqrt();
+            let spread = 1.1 * (total / (density * splats as f32)).sqrt();
             let x = normal.any_orthonormal_vector();
             let frame = Quat::from_mat3(&Mat3::from_cols(x, normal.cross(x), normal));
             for value in position.to_array().into_iter().chain([spread, spread, spread * 0.15]) {
@@ -115,11 +115,16 @@ fn run(input: &str, output: &str) -> Result<(), Box<dyn Error>> {
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let [input, output] = arguments.as_slice() else {
-        eprintln!("usage: gnm-demo-cloud <gnm_body.npz> <output.splat>");
+    let (input, output, splats) = match arguments.as_slice() {
+        [input, output] => (input, output, Some(DEFAULT_SPLATS)),
+        [input, output, splats] => (input, output, splats.parse().ok()),
+        _ => (&String::new(), &String::new(), None),
+    };
+    let Some(splats) = splats else {
+        eprintln!("usage: gnm-demo-cloud <gnm_body.npz> <output.splat> [splats]");
         return ExitCode::FAILURE;
     };
-    match run(input, output) {
+    match run(input, output, splats) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("gnm-demo-cloud: {error}");

@@ -87,6 +87,9 @@ jobs:
           path: .cache/gnm_body.npz
           key: gnm-body-v4_0
       - run: npm run gnm:fetch
+        env:
+          # The emulator draws on the CPU, where each frame of the full cloud takes seconds.
+          DEMO_SPLATS: 20000
       - run: npm run build:android
         env:
           ANDROID_ABIS: x86_64 arm64-v8a

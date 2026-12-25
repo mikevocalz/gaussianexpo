@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Downloads GNM Body v4 (Apache-2.0, https://github.com/google/GNM) and builds the example's assets.
+#
+# Set DEMO_SPLATS to change the size of the mannequin's cloud from 200,000 splats.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -15,4 +17,4 @@ verify || { echo "$model does not match its checksum" >&2 && exit 1; }
 
 run=(cargo run --locked --release --quiet -p gaussian-gnm --features npz --bin)
 "${run[@]}" gnm-pack -- "$model" example/assets/persona.gnmpack --bake-identity average
-"${run[@]}" gnm-demo-cloud -- "$model" example/assets/mannequin.splat
+"${run[@]}" gnm-demo-cloud -- "$model" example/assets/mannequin.splat "${DEMO_SPLATS:-200000}"

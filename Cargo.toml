@@ -20,7 +20,9 @@ glam = { version = "0.34", features = ["bytemuck"] }
 half = { version = "2.7", features = ["bytemuck"] }
 ruzstd = "0.9"
 thiserror = "2.0"
-wgpu = { version = "31.0", default-features = false, features = ["std", "wgsl", "metal", "vulkan"] }
+# 31.0.1 and the fix that lets it start on the iOS simulator. Go back to the release that has
+# https://github.com/gfx-rs/wgpu/pull/11365.
+wgpu = { git = "https://github.com/gfx-rs/wgpu", rev = "5df0d2db9d8cafa49d46e2c3e42b6b450fbb646d", default-features = false, features = ["std", "wgsl", "metal", "vulkan"] }
 zip = { version = "9.10", default-features = false, features = ["deflate"] }
 
 [workspace.lints.rust]

@@ -337,16 +337,8 @@ impl SplatRenderer {
 
 /// Opens an instance for the backends that this crate ships.
 pub(crate) fn instance() -> wgpu::Instance {
-    let mut flags = wgpu::InstanceFlags::default();
-    // wgpu 31.0.1 tries indirect command buffers on every new device, and the iOS simulator aborts the
-    // app for that. This flag skips it. Remove this once https://github.com/gfx-rs/wgpu/pull/11365 is
-    // released.
-    if cfg!(target_abi = "sim") {
-        flags |= wgpu::InstanceFlags::STRICT_WEBGPU_COMPLIANCE;
-    }
     wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends: wgpu::Backends::METAL | wgpu::Backends::VULKAN,
-        flags,
         ..wgpu::InstanceDescriptor::new_without_display_handle()
     })
 }

@@ -1,0 +1,46 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT"
+repository = "https://github.com/mikevocalz/gaussianexpo"
+
+[workspace.dependencies]
+gaussian-core = { path = "crates/gaussian-core" }
+gaussian-io = { path = "crates/gaussian-io" }
+gaussian-gnm = { path = "crates/gaussian-gnm" }
+gaussian-render = { path = "crates/gaussian-render" }
+bytemuck = { version = "1.25", features = ["derive"] }
+flate2 = "1.1"
+glam = { version = "0.34", features = ["bytemuck"] }
+half = { version = "2.7", features = ["bytemuck"] }
+ruzstd = "0.9"
+thiserror = "2.0"
+# 31.0.1 and the fix that lets it start on the iOS simulator. Go back to the release that has
+# https://github.com/gfx-rs/wgpu/pull/11365.
+wgpu = { git = "https://github.com/gfx-rs/wgpu", rev = "5df0d2db9d8cafa49d46e2c3e42b6b450fbb646d", default-features = false, features = ["std", "wgsl", "metal", "vulkan"] }
+zip = { version = "9.10", default-features = false, features = ["deflate"] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+many_single_char_names = "allow"
+similar_names = "allow"
+undocumented_unsafe_blocks = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"

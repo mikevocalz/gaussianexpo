@@ -1,0 +1,8 @@
+module GaussianEngine {
+  header "gaussian_engine.h"
+  export *
+  link framework "CoreGraphics"
+  link framework "Foundation"
+  link framework "Metal"
+  link framework "QuartzCore"
+}

@@ -1,0 +1,119 @@
+# API reference
+
+Public exports are available from the package root:
+
+~~~ts
+import {
+  GaussianScene, GaussianView, GnmRig,
+  type GaussianViewProps, type Alignment, type Camera, type LoadOptions,
+  type PersonaRegion, type Quaternion, type SplatFormat, type UpAxis, type Vector3,
+} from 'gaussianexpo';
+~~~
+
+## GaussianScene
+
+A decoded Gaussian cloud, optionally attached to a GNM rig.
+
+### GaussianScene.load(data, options?)
+
+Returns Promise<GaussianScene>. data is the complete file as an ArrayBuffer.
+
+LoadOptions:
+- format?: 'ply' | 'spz' | 'splat'. PLY/SPZ can be detected; headerless .splat must be named.
+- upAxis?: 'y-down' | 'y-up'. Defaults to y-down for PLY and .splat; SPZ stores its own axis.
+
+### Read-only properties
+
+| Property | Meaning |
+| --- | --- |
+| id: number | Native scene registry identifier used by the view |
+| splatCount: number | Number of valid decoded splats |
+| skippedCount: number | Number skipped for invalid/degenerate values |
+| shDegree: number | Spherical-harmonic degree, 0–3 |
+| min: Vector3 | Minimum decoded splat-center bounds |
+| max: Vector3 | Maximum decoded splat-center bounds |
+
+Vector3 is { x: number; y: number; z: number }.
+
+### scene.bindToRig(rig, alignment?)
+
+Returns Promise<number>, the maximum distance in metres from a splat to its nearest rig surface. It binds in the rig's current identity and rest pose. Wait for the promise before changing identity or starting another bind.
+
+Alignment has scale: number, rotation: Quaternion ({ x, y, z, w }), and translation: Vector3 in metres. Transform order is scale, rotation, translation.
+
+### scene.setRegionOpacity(region, opacity)
+
+Fades a bound region. Region is 'bust' | 'left-hand' | 'right-hand'; opacity is clamped to 0..1. Non-finite opacity becomes zero.
+
+## GnmRig
+
+A GNM Body v4 model and its current parameters.
+
+### GnmRig.load(data)
+
+Returns Promise<GnmRig> from a .gnmpack ArrayBuffer.
+
+### Read-only properties
+
+| Property | Meaning |
+| --- | --- |
+| identityCount: number | Identity coefficient count; zero when baked |
+| expressionCount: number | Expression coefficient count |
+| jointNames: string[] | Control joint names in rotation order |
+
+### Parameter setters
+
+Every setter expects an ArrayBuffer containing 32-bit floats, validates exact length and finite values, and copies values before returning.
+
+| Method | Required values | Units / order |
+| --- | --- | --- |
+| setIdentity(buffer) | identityCount floats | GNM identity coefficient order |
+| setExpression(buffer) | expressionCount floats | GNM expression coefficient order |
+| setRotations(buffer) | jointNames.length * 3 floats | Bone-aligned axis-angle triplet per joint, radians |
+| setTranslation(x, y, z) | 3 scalar arguments | Root offset in metres |
+
+Use new Float32Array(count) and pass its .buffer. For joint index i, rotation begins at i * 3. Model names and parameter order are authoritative.
+
+## GaussianView
+
+A native React component that draws the scene with the platform GPU backend. The area behind splats is transparent.
+
+GaussianViewProps extends React Native ViewProps for style and testID, and adds:
+
+| Prop | Type | Meaning |
+| --- | --- | --- |
+| scene? | GaussianScene | Scene to draw; omit to show an empty view |
+| camera? | Camera | Perspective camera; omitted means automatic front framing |
+| onReady? | () => void | Called after the first frame of each scene |
+| onError? | (message: string) => void | Scene, camera or GPU error |
+
+### Camera
+
+~~~ts
+interface Camera {
+  position: Vector3;
+  target: Vector3;
+  verticalFov: number; // radians
+  near: number;
+  far: number;
+}
+~~~
+
+Coordinates: +X right, +Y up and +Z toward the viewer. verticalFov must be between 0 and π radians; near must be positive and far greater than near. Position and target must describe a valid view direction.
+
+~~~ts
+const camera: Camera = {
+  position: { x: 0, y: 1.45, z: 2.2 },
+  target: { x: 0, y: 1.38, z: 0 },
+  verticalFov: 0.8,
+  near: 0.05,
+  far: 10,
+};
+~~~
+
+## Errors and operational guidance
+
+- Loader and rig methods return promises; catch rejections and show app-level errors.
+- Native rendering errors are reported through onError. A GPU failure may require recreating the view.
+- Successful decode does not guarantee the cloud is correctly oriented or aligned to a rig.
+- The engine caps decoded cloud memory at 512 MiB; large assets may be rejected or exceed device GPU limits.

@@ -1,0 +1,24 @@
+[package]
+name = "gaussian-engine"
+description = "Scenes, rigs and views, with the C ABI that Swift, Kotlin and C++ use"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+gaussian-core.workspace = true
+gaussian-gnm.workspace = true
+gaussian-io.workspace = true
+gaussian-render.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+png = "0.18"
+
+[lints]
+workspace = true

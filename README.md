@@ -121,21 +121,18 @@ The CI workflow additionally builds the example for Android and iOS, launches it
 
 GaussianExpo source is [MIT](LICENSE). GNM and its model weights are Google's work under [Apache-2.0](https://github.com/google/GNM/blob/main/LICENSE); they are downloaded separately and are not included in this repository.
 
-## View a Nitro Forge capture
+## Create and review a Body v4 persona
 
-Follow the [receiver setup](https://github.com/mikevocalz/nitro-forge/blob/feature/persona-companion/native/persona/tools/README.md#connect-a-phone-to-gaussianexpo) and build the example as above, including the sample assets. Set EXPO_PUBLIC_PERSONA_ORIGIN to the same private HTTPS origin in both apps and restart Metro. Leave it unset for the standard mannequin demo.
+Build the example with its sample assets, configure the [private receiver](tools/persona/README.md) and set EXPO_PUBLIC_PERSONA_ORIGIN to its trusted HTTPS origin before starting Metro. Leave it unset to run the bundled mannequin. Connect with your receiver key, choose Create from photos and select JPEGs from Files. Check the review image before saving. Only saved captures can be opened in 3D. Disconnect clears the credential and selection in memory.
 
-In My Personas, enter the receiver key, select a saved capture by ID and cycle through the captured expressions. Disconnect clears the in-memory selection and key. Deleting a persona permanently removes it from the receiver. Only use a trusted private receiver. The example accepts native rig data and stores no credentials in configuration.
-
-The companion renders a fitted Head v3 with one joint and 383 expression channels. The turntable is a preview animation. The Body v4 example and its hands remain separate. A host with calibrated tracking can drive either rig through the SDK.
+The example cycles between fitted expressions and six OpenXR-derived targets, including a blink, a smile, speech poses and tongue extension. The head, eyes and finger movements are scripted. Template hands are hidden by default. A host can supply live tracking or a calibrated audio timeline.
 
 ```ts
 import { createPersonaDriver } from 'gaussianexpo';
 
-// timeline implements sample(seconds) in the loaded rig's channel order.
 const driver = createPersonaDriver(rig, timeline);
 driver.frame(seconds, trackedExpressionOrUndefined, jointAxisAngles);
 driver.reset(); // on seek or disconnect
 ```
 
-Use monotonic seconds, finite weights and three radians per joint in rig order. Tracking takes priority over audio. Missing tracking uses the supplied timeline, such as a calibrated Forge PersonaPerformance. Provide a neutral vector to release a held pose. This adapter does not acquire XR sensor data, implement voice inference or convert between GNM versions. Run the adapter tests with Node 24 using `node --test tests/performance.mjs`.
+Supply monotonic seconds, 383 finite expression weights and three bone-aligned axis-angle radians per joint in rig order. A tracking vector overrides the audio timeline. Without either input the previous expression persists. The driver does not acquire headset data or infer speech. Run tests with Node 24 using `node --test tests/performance.mjs example/src/capture/transfer.test.mjs`.

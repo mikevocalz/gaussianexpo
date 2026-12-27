@@ -1,6 +1,6 @@
 import type { GnmRig } from './specs/GnmRig.nitro';
 
-/** Native Forge PersonaPerformance or another calibrated timeline, in rig order. */
+/** Calibrated timeline, in rig order. */
 export interface ExpressionTimeline {
   sample(seconds: number): readonly number[];
 }

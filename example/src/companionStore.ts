@@ -1,7 +1,8 @@
+import { RAISED_HANDS } from "./persona";
 import { createPersonaDriver, GaussianScene, GnmRig } from 'gaussianexpo';
 import { create } from 'zustand';
 
-const origin = process.env.EXPO_PUBLIC_PERSONA_ORIGIN?.replace(/\/$/, '');
+export const origin = process.env.EXPO_PUBLIC_PERSONA_ORIGIN?.replace(/\/$/, '');
 export const configured = !!origin && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin);
 const idPattern = /^[a-f0-9]{32}$/;
 let generation = 0;
@@ -21,8 +22,8 @@ async function download(id: string, signal: AbortSignal) {
   if (!idPattern.test(id)) throw new Error('Invalid persona ID');
   const get = (file: string) => request('/' + id + file, signal);
   const info = await (await get('')).json();
-  if (info.state !== 'saved' || !Array.isArray(info.steps) || info.steps.length < 3 ||
-      info.steps.length > 7 || !info.steps.every((s: unknown) => typeof s === 'string')) {
+  if (info.model !== 'gnm-body-v4.0' || info.state !== 'saved' || !Array.isArray(info.steps) || info.steps.length < 3 ||
+      info.steps.length > 13 || !info.steps.every((s: unknown) => typeof s === 'string')) {
     throw new Error('Expected a saved persona');
   }
   const binary = async (path: string) => {
@@ -54,16 +55,19 @@ async function download(id: string, signal: AbortSignal) {
   }
   const scene = await GaussianScene.load(cloud, { format: 'splat', upAxis: 'y-up' });
   const rig = await GnmRig.load(await binary('/persona.gnmpack'));
-  if (rig.expressionCount !== 383 || rig.jointNames.join() !== 'head' || scene.skippedCount) {
+  if (rig.expressionCount !== 383 || rig.jointNames.length !== 64 || rig.jointNames[5] !== 'head' || scene.skippedCount) {
     throw new Error('Incompatible capture rig');
   }
   if ((await scene.bindToRig(rig)) > 0.005) throw new Error('Misaligned capture');
+  scene.setRegionOpacity('left-hand', 0);
+  scene.setRegionOpacity('right-hand', 0);
   return { id, scene, rig, steps: info.steps as string[], frames: frames as number[][] };
 }
 
 type Loaded = Awaited<ReturnType<typeof download>>;
 interface State {
   token: string;
+  importing?: boolean;
   ids?: string[];
   message: string;
   busy: boolean;
@@ -112,9 +116,21 @@ export async function connect(id?: string, remove = false) {
 export function play(persona: Loaded, index: number) {
   const driver = createPersonaDriver(persona.rig);
   const frame = persona.frames[index]!;
+  const joints = persona.rig.jointNames;
+  const rotations = Array<number>(joints.length * 3).fill(0);
+  const fingers: number[] = [];
+  joints.forEach((name, i) => {
+    const pose = RAISED_HANDS[name];
+    if (pose) rotations.splice(3*i, 3, ...pose);
+    if (/_hand_(index|middle|ring|pinky)_[1-3]$/.test(name)) fingers.push(3*i);
+  });
   let handle = 0;
   const draw = (time: number) => {
-    driver.frame(time / 1000, frame, [0, Math.sin(time / 1600) * 0.34, 0]);
+    const t = time / 1000;
+    rotations[5*3+2] = Math.sin(t * .8) * .25;
+    rotations[6*3+1] = rotations[7*3+1] = Math.sin(t * 1.7) * .17;
+    for (const offset of fingers) rotations[offset] = -.22 - .18 * Math.sin(t * 2);
+    driver.frame(t, frame, rotations);
     handle = requestAnimationFrame(draw);
   };
   handle = requestAnimationFrame(draw);

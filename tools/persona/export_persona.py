@@ -114,7 +114,35 @@ def preview(path, points, colors, angle=0, side=640):
     Image.fromarray((rgb*alpha+[21,24,31]*(1-alpha)).clip(0,255).astype('u1')).save(path)
 
 
-def build(model, fit, photos, out, poses=None):
+def register_ears(vertices, center, retention):
+    """Scale pinna projection relative to the temple, in the rest pose."""
+    if not 0 <= retention <= 1:
+        raise ValueError('Expected ear retention in [0,1]')
+    x,y,z = ((vertices-center)*1000).T
+    fall = np.minimum.reduce([(y+23)/16,(73-y)/20,(z+45)/19,(29-z)/18]).clip(0,1)
+    vertices[:,0] -= np.sign(x)*np.maximum(abs(x)-72,0)*.001*(1-retention)*fall
+
+
+def ear_colors(points, colors, profiles):
+    """Independently map full-profile reference images over the temple and pinna."""
+    from scipy.ndimage import map_coordinates
+    x,y,z = (points*1000).T
+    for side, photo, top, bottom, rear, width, slope in profiles:
+        if side not in (-1,1) or bottom <= top or width <= 0:
+            raise ValueError('Invalid ear calibration')
+        h = (54-y)/63
+        px = rear-side*((z+27)/41*width + slope*h)
+        py = top+h*(bottom-top)
+        strength = np.minimum.reduce([(x*side-55)/11,(y+31)/18,(81-y)/19,
+                                      (z+58)/21,(37-z)/20]).clip(0,1)
+        area = strength>0
+        col = np.stack([map_coordinates(c,[py[area],px[area]],order=1,mode='nearest')
+                        for c in photo.transpose(2,0,1)],1)
+        w = strength[area,None]
+        colors[area] = colors[area]*(1-w)+col*w
+
+
+def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1.):
     v, joints, basis, channels, cameras, errors, _ = fit
     poses = cameras if poses is None else poses
     center = np.array([0,1.55,0.04])
@@ -172,6 +200,10 @@ def build(model, fit, photos, out, poses=None):
     if not seen.all():
         nearest = cKDTree(points[seen]).query(points[~seen])[1]
         colors[~seen] = colors[seen][nearest]
+    if profiles:
+        ear_colors(points-center, colors, profiles)
+        register_ears(vertices, center, ear_retention)
+        points = np.einsum('ijk,ij->ik',vertices[corners],weights)
     fade = np.minimum(((vertices[:,1]-1.402)/.046).clip(0,1),
                       ((.145-np.abs(vertices[:,0]))/.035).clip(0,1))
     fade[region[keep] > 0] = 1

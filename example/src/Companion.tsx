@@ -1,3 +1,4 @@
+import { Capture } from './capture/Capture';
 import { useEffect } from 'react';
 import { GaussianView } from 'gaussianexpo';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -11,17 +12,20 @@ function Action({ label, run }: { label: string; run: () => void }) {
 }
 
 export function Companion() {
-  const { token, ids, message, selected, index, confirming } = useCompanion();
+  const { importing, token, ids, message, selected, index, confirming } = useCompanion();
   const update = useCompanion.setState;
   useEffect(() => disconnect, []);
   useEffect(() => selected ? play(selected, index) : undefined, [selected, index]);
+  if (importing) return <Capture />;
   return <View style={styles.screen}>
     {selected ? <>
-      <GaussianView style={StyleSheet.absoluteFill} scene={selected.scene}
+      <GaussianView camera={{ position:{x:0,y:0,z:.85},target:{x:0,y:-.04,z:0},verticalFov:1,near:.05,far:10 }} style={StyleSheet.absoluteFill} scene={selected.scene}
         onError={error => update({ message: error })} />
       <View style={styles.footer}>
         <Text style={styles.text}>{message || selected.steps[index]?.replace(/_/g, ' ')}</Text>
         <Action label="Next expression" run={() => update({ index: (index + 1) % selected.frames.length })} />
+        <Action label="Show template hands" run={() => { selected.scene.setRegionOpacity("left-hand", 1); selected.scene.setRegionOpacity("right-hand", 1); }} />
+        <Action label="Hide hands" run={() => { selected.scene.setRegionOpacity("left-hand", 0); selected.scene.setRegionOpacity("right-hand", 0); }} />
         <Action label="My Personas" run={() => update({ selected: undefined, message: '' })} />
       </View>
     </> : <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
@@ -29,6 +33,7 @@ export function Companion() {
       {!ids && <TextInput placeholder="Receiver key" accessibilityLabel="Receiver key" secureTextEntry
         autoCapitalize="none" autoCorrect={false} value={token} style={styles.input}
         onChangeText={value => update({ token: value.trim() })} />}
+      {ids && <Action label="Create from photos" run={() => update({ importing: true })} />}
       <Action label={ids ? 'Refresh' : 'Connect'} run={() => void connect()} />
       <Text accessibilityLiveRegion="polite" style={styles.text}>{message}</Text>
       {ids?.map(id => <View key={id} style={styles.row}>

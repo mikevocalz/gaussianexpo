@@ -52,10 +52,10 @@ const maxDistance = await scene.bindToRig(rig);
 console.log('max splat-to-surface distance (metres):', maxDistance);
 ~~~
 
-The cloud must represent the GNM model's rest pose. If scale, orientation or origin differs, pass an alignment:
+The cloud must represent the GNM model's rest pose. If scale, orientation or origin differs, use this form instead:
 
 ~~~ts
-const maxDistance = await scene.bindToRig(rig, {
+const alignedMaxDistance = await scene.bindToRig(rig, {
   scale: 1,
   rotation: { x: 0, y: 0, z: 0, w: 1 },
   translation: { x: 0, y: 0, z: 0 },

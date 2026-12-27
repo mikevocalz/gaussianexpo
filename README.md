@@ -19,43 +19,22 @@ GaussianExpo decodes Gaussian-splat assets in Rust, optionally attaches them to 
 
 ## Quick start: run the example
 
-This repository is currently the source repository and example—not a promise that a stable npm package is already published. Build the native libraries first, then install the local package in the example app.
-
-### Requirements
-
-- Node.js 22.13+ and npm.
-- Rust 1.90+ with the toolchain pinned by rust-toolchain.toml.
-- Android: Android SDK/NDK, JDK 17 and cargo-ndk.
-- Apple: macOS, Xcode 27+, Swift 6.4 toolchain and CocoaPods (used during the Expo-to-SPM setup).
-- A device or simulator with Metal (Apple) or Vulkan (Android).
-
-### Build and launch
-
-From the repository root:
+Start with a source checkout. From the repository root:
 
 ~~~sh
-npm install
-npm run gnm:fetch       # downloads/verifies Google's GNM Body v4 model;
-                        # generates example/assets/*.splat and *.gnmpack
-npm run build           # TypeScript
-npm run build:android   # Android static Rust libraries
-npm run build:apple     # Apple XCFramework (run on macOS)
+npm ci
+npm run gnm:fetch   # generate the bundled sample splats and rig
+npm run build       # compile the local TypeScript package
 ~~~
 
-Then build the Expo development client:
+Build the Rust engine and run the example for **one** target:
 
-~~~sh
-cd example
-npm install             # local file:.. dependency; repeat after package changes
-npm run typecheck
-npm run android         # Android emulator/device
-# or, on macOS:
-npm run ios             # performs the SPM migration/prebuild, then builds and runs iOS
-~~~
+| Target | Next step |
+| --- | --- |
+| Android | [Build the Android library and launch the example](docs/installation.md#android) |
+| iOS | [Build the Apple XCFramework and launch the example](docs/installation.md#ios) |
 
-The app is a **development build**, not Expo Go. Native code, Nitro and the GPU renderer cannot run inside Expo Go.
-
-For a guided setup, platform-specific requirements and troubleshooting, see [Installation](docs/installation.md).
+The example needs a **native development build**. Expo Go cannot load its Nitro bindings or renderer. For use from another app, see [local packaging](docs/installation.md#consuming-from-another-app).
 
 ## Use it in your app
 

@@ -4,28 +4,19 @@ This Expo SDK 59 development app demonstrates loading a Gaussian splat cloud, bi
 
 ## Prerequisites
 
-Follow the repository [installation guide](../docs/installation.md). Build the package's native engine artifacts from the repository root before running the app:
+From the repository root, install locked dependencies, generate the demo assets, and build the local TypeScript package:
 
 ~~~sh
-npm install
+npm ci
 npm run gnm:fetch
 npm run build
-npm run build:android # Android host
-# or npm run build:apple on macOS
 ~~~
 
 ## Run
 
-~~~sh
-cd example
-npm install
-npm run typecheck
-npm run android
-~~~
+Build the native engine and run the example using the [Android](../docs/installation.md#android) or [iOS](../docs/installation.md#ios) instructions. Only build the target you need. The iOS launch script regenerates the native example project and switches it to Swift Package Manager for Nitro v1.
 
-On macOS, run npm run ios. This executes ios:setup, which creates the Expo iOS project and configures Swift Package Manager for Nitro v1, then builds and launches the app.
-
-Use a development build, not Expo Go.
+Use a native development build, not Expo Go. A successful launch shows a moving mannequin and a hands-visibility control. For expected CI coverage and what still needs real-device testing, see [platform status](../docs/installation.md#platform-status).
 
 ## What the example demonstrates
 

@@ -63,7 +63,7 @@ Returns Promise<GnmRig> from a .gnmpack ArrayBuffer.
 
 ### Parameter setters
 
-Every setter expects an ArrayBuffer containing 32-bit floats, validates exact length and finite values, and copies values before returning.
+The three buffer setters take an ArrayBuffer of 32-bit floats, validate its length and values, and copy it before returning. Translation takes three scalar numbers, not a buffer.
 
 | Method | Required values | Units / order |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ Use new Float32Array(count) and pass its .buffer. For joint index i, rotation be
 
 A native React component that draws the scene with the platform GPU backend. The area behind splats is transparent.
 
-GaussianViewProps extends React Native ViewProps for style and testID, and adds:
+GaussianViewProps accepts React Native style and testID, and adds:
 
 | Prop | Type | Meaning |
 | --- | --- | --- |
@@ -89,15 +89,7 @@ GaussianViewProps extends React Native ViewProps for style and testID, and adds:
 
 ### Camera
 
-~~~ts
-interface Camera {
-  position: Vector3;
-  target: Vector3;
-  verticalFov: number; // radians
-  near: number;
-  far: number;
-}
-~~~
+The exported `Camera` type has `position` and `target` vectors, `verticalFov` in radians, and `near` and `far` clip distances.
 
 Coordinates: +X right, +Y up and +Z toward the viewer. verticalFov must be between 0 and π radians; near must be positive and far greater than near. Position and target must describe a valid view direction.
 
@@ -113,7 +105,7 @@ const camera: Camera = {
 
 ## Errors and operational guidance
 
-- Loader and rig methods return promises; catch rejections and show app-level errors.
+- Scene loading, rig loading and binding are asynchronous. Catch their rejections. Parameter setters are synchronous and can throw on invalid input.
 - Native rendering errors are reported through onError. A GPU failure may require recreating the view.
 - Successful decode does not guarantee the cloud is correctly oriented or aligned to a rig.
 - The engine caps decoded cloud memory at 512 MiB; large assets may be rejected or exceed device GPU limits.

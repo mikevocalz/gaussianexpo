@@ -1,74 +1,75 @@
 # Installation and platform setup
 
-GaussianExpo contains Rust, C++, Swift, Kotlin and generated Nitro bindings. It requires a native React Native development build; Expo Go is not supported.
+GaussianExpo requires a native React Native build. Expo Go cannot load the Rust renderer or Nitro bindings. Follow the source setup for the included example before trying to integrate it into another app.
 
 ## Prerequisites
 
-| Tool | Requirement |
+| Tool | Configuration |
 | --- | --- |
-| Node.js | 22.13+ |
-| Rust | 1.90+; use rust-toolchain.toml |
-| React Native | 0.89.x in the example |
-| Nitro | Exact pinned 1.0.0-nightly.145.g8bde43445887 packages |
-| Expo example | SDK 59 |
-| Android | JDK 17, Android SDK, NDK and cargo-ndk |
-| Apple | macOS, Xcode 27+, Swift 6.4 toolchain and CocoaPods |
+| Node.js and npm | Node 22.13+ is declared by the package; CI uses Node 24. Use the committed npm lockfiles. |
+| Rust | Install rustup and use the checkout's [pinned toolchain](../rust-toolchain.toml). The crate's declared minimum is 1.90, but that is not the tested checkout toolchain. |
+| Expo and React Native | The example pins Expo 59.0.7 and React Native 0.89.1. |
+| Nitro | The example pins `nitro-core` and `react-native-nitro-modules` to `1.0.0-nightly.145.g8bde43445887`. If regenerating bindings, keep `nitrogen` on that same nightly. |
+| Demo asset tools | `curl`, `shasum`, network access to the model host and disk space for the download and generated assets. |
 
-Keep nitro-core, nitrogen and react-native-nitro-modules on the same exact prerelease version.
-
-## Build native artifacts
+## Prepare the checkout
 
 From the repository root:
 
 ~~~sh
-npm install
+npm ci
 npm run gnm:fetch
 npm run build
 ~~~
 
-Android (cargo-ndk and ANDROID_NDK_HOME must be configured):
+The asset script verifies the model download before generating `example/assets/persona.gnmpack` and `example/assets/mannequin.splat`. To use the smaller cloud from Android CI, run `DEMO_SPLATS=20000 npm run gnm:fetch` instead. See the [asset pipeline](asset-pipeline.md) for details.
+
+## Android
+
+Install JDK 17, the Android SDK and NDK, and an emulator image or set up a device. The library defaults to compile/target SDK 37 and NDK 28.2.13676358 (see [Gradle defaults](../android/gradle.properties)). Set `ANDROID_NDK_HOME` to the installed NDK. Start the emulator or connect a device before running the app.
 
 ~~~sh
 cargo install cargo-ndk --locked
 npm run build:android
-# Optional device-only build:
-ANDROID_ABIS=arm64-v8a npm run build:android
-~~~
-
-The Android script builds arm64-v8a, armeabi-v7a, x86_64 and x86 by default.
-
-Apple platforms (run on macOS with Xcode installed):
-
-~~~sh
-npm run build:apple
-~~~
-
-This creates GaussianEngine.xcframework for physical arm64 devices and arm64/x86_64 simulators. The deployment target is iOS 16.
-
-## Run the Expo example
-
-~~~sh
 cd example
-npm install
+npm ci
 npm run typecheck
 npm run android
 ~~~
 
-On macOS, use npm run ios. It runs ios:setup first: a clean Expo iOS prebuild followed by React Native's SPM setup/deintegration command. Nitro v1 uses Swift Package Manager on iOS.
+The build script defaults to arm64-v8a, armeabi-v7a, x86_64 and x86, placing each static library in `android/libs/<abi>/`. For an arm64-only local build, use `ANDROID_ABIS=arm64-v8a npm run build:android` and make sure your app only builds arm64-v8a. The example includes the [Nitro Folly workaround](#android-folly-workaround).
 
-Use a development client. Expo Go cannot load this native module.
+## iOS
+
+Use macOS with Xcode 27 (the tested toolchain), CocoaPods for the initial Expo prebuild, and an installed iOS Simulator runtime. From the prepared repository root:
+
+~~~sh
+npm run build:apple
+cd example
+npm ci
+npm run typecheck
+npm run ios
+~~~
+
+The Apple script writes `GaussianEngine.xcframework` with an arm64 device slice and arm64/x86_64 simulator slices. The framework's deployment target is iOS 16; the consuming app and its dependencies may require a newer OS.
+
+`npm run ios` first runs `ios:setup`: a clean Expo iOS prebuild followed by React Native's Swift Package Manager setup and CocoaPods deintegration. Then it builds and launches without reinstalling pods. The setup regenerates `example/ios`, so preserve any local manual native edits before rerunning it.
 
 ## Platform status
 
-- **Android:** CI builds the Rust engine, prebuilds and compiles the example, launches it on an API 35 emulator, and checks that the persona appears and moves. The emulator draws on the CPU, so CI gives it 20,000 splats instead of 200,000. The pinned Nitro nightly requires example/plugins/with-nitro-folly-flags.js with RN 0.89.1.
-- **iOS:** CI builds the engine as an XCFramework, builds the example with Xcode 27, launches it on a simulator, and checks that the persona appears and moves.
-- **Physical devices:** no published real-device performance or memory measurements yet.
+| Platform | What CI verifies |
+| --- | --- |
+| Android | Release APK build for arm64-v8a and x86_64; launch on an API 35 x86_64 emulator using software graphics and 20,000 splats. |
+| iOS | XCFramework and arm64 simulator app build on Xcode 27; launch with the default 200,000-splat sample. |
+| Both | Screenshot checks confirm the persona renders and moves. [See the CI workflow](../.github/workflows/ci.yml) and [current runs](https://github.com/mikevocalz/gaussianexpo/actions). |
+
+The simulator and emulator results do not qualify physical devices or establish performance or memory limits. This repository does not provide Web, desktop or headset rendering support.
 
 ## Consuming from another app
 
-The repository currently provides a source checkout and example. Before consuming from a separate app, build the native artifacts for the target platforms and ensure the package tarball contains GaussianEngine.xcframework and Android static libraries. The package prepack check intentionally fails if native artifacts are missing.
+The supported starting point is this checkout and its example. A Git URL install does not build the Rust engine. To prepare a local package, build the Apple XCFramework and **all four** Android static libraries, put them in the same source checkout, then run `npm pack` from the root. The prepack check rejects missing native artifacts; it does not verify your app's native build.
 
-Use the example as the reference integration. Do not assume a Git URL install compiles the Rust engine automatically.
+Use the [example's pinned dependencies](../example/package.json) and native build configuration as the reference. Install the resulting tarball into the consuming app, match the Nitro pins, and rebuild the native app. Transfer only native libraries built from the same source revision. This is not a public npm installation or evidence that a separate consumer app has been qualified.
 
 ## Android Folly workaround
 

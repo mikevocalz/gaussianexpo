@@ -2,7 +2,7 @@
 
 ## Expo Go says the native module is missing
 
-GaussianExpo includes Rust, C++, Nitro, Swift/Kotlin and GPU code. It cannot run in Expo Go. Build and install a development client with expo run:android or expo run:ios.
+GaussianExpo includes Rust, C++, Nitro, Swift/Kotlin and GPU code. It cannot run in Expo Go. Follow the [native example setup](installation.md), then use `npm run android` or `npm run ios` from `example/`. The iOS script configures SPM before building.
 
 ## Android build fails with folly-config.h missing
 
@@ -33,7 +33,6 @@ Run the Apple build on macOS, then rerun example setup:
 ~~~sh
 npm run build:apple
 cd example
-npm run ios:setup
 npm run ios
 ~~~
 

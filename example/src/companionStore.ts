@@ -1,5 +1,5 @@
 import { RAISED_HANDS } from "./persona";
-import { createPersonaDriver, GaussianScene, GnmRig } from 'gaussianexpo';
+import { createBodyV4GazeWriter, createPersonaDriver, GaussianScene, GnmRig } from 'gaussianexpo';
 import { create } from 'zustand';
 
 export const origin = process.env.EXPO_PUBLIC_PERSONA_ORIGIN?.replace(/\/$/, '');
@@ -23,7 +23,7 @@ async function download(id: string, signal: AbortSignal) {
   const get = (file: string) => request('/' + id + file, signal);
   const info = await (await get('')).json();
   if (info.model !== 'gnm-body-v4.0' || info.state !== 'saved' || !Array.isArray(info.steps) || info.steps.length < 3 ||
-      info.steps.length > 13 || !info.steps.every((s: unknown) => typeof s === 'string')) {
+      info.steps.length > 15 || !info.steps.every((s: unknown) => typeof s === 'string')) {
     throw new Error('Expected a saved persona');
   }
   const binary = async (path: string) => {
@@ -118,6 +118,7 @@ export function play(persona: Loaded, index: number) {
   const frame = persona.frames[index]!;
   const joints = persona.rig.jointNames;
   const rotations = Array<number>(joints.length * 3).fill(0);
+  const writeGaze = createBodyV4GazeWriter(joints);
   const fingers: number[] = [];
   joints.forEach((name, i) => {
     const pose = RAISED_HANDS[name];
@@ -128,7 +129,9 @@ export function play(persona: Loaded, index: number) {
   const draw = (time: number) => {
     const t = time / 1000;
     rotations[5*3+2] = Math.sin(t * .8) * .25;
-    rotations[6*3+1] = rotations[7*3+1] = Math.sin(t * 1.7) * .17;
+    const yaw = Math.sin(t * 1.7) * .16;
+    const pitch = Math.sin(t * 1.1) * .06;
+    writeGaze(rotations, { yaw, pitch }, { yaw: yaw * .93, pitch });
     for (const offset of fingers) rotations[offset] = -.22 - .18 * Math.sin(t * 2);
     driver.frame(t, frame, rotations);
     handle = requestAnimationFrame(draw);

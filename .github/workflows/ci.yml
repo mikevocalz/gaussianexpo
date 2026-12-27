@@ -57,6 +57,12 @@ jobs:
       - name: Check that the generated bindings are up to date
         run: npm run specs && git add --all && git diff --cached --exit-code
       - run: npm run typecheck
+      - run: node --test tests/gaze.mjs
+      - name: Check offline eye rendering and texture masks
+        run: |
+          python3 -m venv "$RUNNER_TEMP/persona-venv"
+          "$RUNNER_TEMP/persona-venv/bin/python" -m pip install numpy==2.3.5 scipy==1.17.0 Pillow==13.0.0
+          "$RUNNER_TEMP/persona-venv/bin/python" -m unittest discover -s tools/persona
       - run: npm run build
       - run: npm ci && npm run typecheck
         working-directory: example

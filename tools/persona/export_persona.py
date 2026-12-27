@@ -8,6 +8,9 @@ from PIL import Image, ImageOps
 import appearance
 import body
 import controls
+import eyes
+import mouth
+from presentation import composite_preview
 
 
 def write_pack(path, model, vertices, joints, triangles, expressions, keep, fade, regions):
@@ -56,29 +59,32 @@ def write_pack(path, model, vertices, joints, triangles, expressions, keep, fade
         array(np.take_along_axis(weights, indices, axis=1).ravel(), '<f4')
 
 
-def _surface(vertices, triangles, count=120000):
+def _surface(vertices, triangles, count=120000, density=None):
     """Stratify by triangle area, then draw uniform barycentrics per sample."""
     a, b, c = vertices[triangles].transpose(1, 0, 2)
     areas = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
-    total = areas.sum()
+    weighted = areas if density is None else areas * density
+    total = weighted.sum()
     if not 0 < total < 1:
         raise ValueError('Invalid head surface area')
     rng = np.random.default_rng(0)
     bins = (np.arange(count) + rng.random(count)) * (total / count)
-    indices = np.searchsorted(areas.cumsum(), bins, side='right')
+    indices = np.searchsorted(weighted.cumsum(), bins, side='right')
     u, v = rng.random((2, count))
     r = np.sqrt(u)
-    return triangles[indices], np.stack([1-r, r*(1-v), r*v], axis=1), np.sqrt(total / count)
+    local_density = np.ones(count) if density is None else density[indices]
+    return (triangles[indices], np.stack([1-r, r*(1-v), r*v], axis=1),
+            np.sqrt(total / count / local_density))
 
 
-def visible(points, pose, photo, spacing, foreground=None):
+def visible(points, pose, photo, spacing, foreground=None, exclusion=None):
     h, w = photo.shape[:2]
     xy_float = body.project(points, pose)
     xy = np.rint(xy_float).astype(int)
     x, y = xy.T
     direction = -np.cross(*pose[:, :3])
     norm = np.linalg.norm(direction)
-    direction /= norm
+    direction = direction / norm
     z = points @ direction
     valid = (x >= 0) & (x < w) & (y >= 0) & (y < h)
     cell = max(1, round(1.6 * spacing * np.sqrt(norm)))
@@ -95,13 +101,17 @@ def visible(points, pose, photo, spacing, foreground=None):
     xf, yf = np.clip(xf, 0, w - 1), np.clip(yf, 0, h - 1)
     x0, y0 = xf.astype(int), yf.astype(int)
     x1, y1 = np.minimum(x0 + 1, w - 1), np.minimum(y0 + 1, h - 1)
+    if exclusion is not None:
+        if exclusion.shape != (h, w):
+            raise ValueError('Texture exclusion mask must match photo size')
+        valid &= ~(exclusion[y0,x0] | exclusion[y0,x1] | exclusion[y1,x0] | exclusion[y1,x1])
     dx, dy = (xf - x0)[:, None], (yf - y0)[:, None]
     rgb = ((photo[y0, x0] * (1 - dx) + photo[y0, x1] * dx) * (1 - dy)
            + (photo[y1, x0] * (1 - dx) + photo[y1, x1] * dx) * dy)
     return valid, rgb, direction
 
 
-def preview(path, points, colors, angle=0, side=640, opacity=None):
+def preview(path, points, colors, angle=0, side=640, opacity=None, depth_tolerance=.004, *, show_glow=True):
     from math import sin, cos, radians
     theta = radians(angle)
     x, y, z = points.T
@@ -114,7 +124,8 @@ def preview(path, points, colors, angle=0, side=640, opacity=None):
     np.maximum.at(z,(y[inside],x[inside]),depth[inside])
     z=maximum_filter(z,size=3)
     k=np.flatnonzero(inside)
-    k=k[depth[k]>=z[y[k],x[k]]-.004]
+    tolerance = np.broadcast_to(depth_tolerance, (len(points),))
+    k=k[depth[k]>=z[y[k],x[k]]-tolerance[k]]
     weight=np.zeros_like(z)
     frame=np.zeros((*z.shape,3))
     samples = np.ones(len(k)) if opacity is None else opacity[k]
@@ -126,7 +137,7 @@ def preview(path, points, colors, angle=0, side=640, opacity=None):
     alpha=np.clip(density[:,:,None]*8,0,1)
     crop=np.minimum((.97-np.arange(side)/side)[:,None],(.443-abs(np.arange(side)/side-.5))[None,:])
     alpha*=np.clip(crop[:,:,None]*7,0,1)
-    Image.fromarray((rgb*alpha+[21,24,31]*(1-alpha)).clip(0,255).astype('u1')).save(path)
+    Image.fromarray(composite_preview(rgb, alpha, show_glow=show_glow)).save(path)
 
 
 def register_ears(vertices, center, retention):
@@ -157,9 +168,13 @@ def ear_colors(points, colors, profiles):
         colors[area] = colors[area]*(1-w)+col*w
 
 
-def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., texture_count=3, preview_turns=False):
+def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., texture_count=3,
+          preview_turns=False, exclusion_masks=None):
     v, joints, basis, channels, cameras, errors, _ = fit
     poses = cameras if poses is None else poses
+    exclusion_masks = {} if exclusion_masks is None else exclusion_masks
+    if any(not isinstance(slot, int) or not 0 <= slot < texture_count for slot in exclusion_masks):
+        raise ValueError('Texture exclusion slot outside active texture frames')
     center = np.array([0,1.55,0.04])
     keep = (v[:,1] > 1.375) & (abs(v[:,0]) < .165)
     groups = dict(zip(model['vertex_group_names'], model['vertex_groups'] > .5))
@@ -171,7 +186,14 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
     tri = tri[keep[tri].all(axis=1)]
     tri = (keep.cumsum()-1)[tri]
     vertices = v[keep]
-    corners, weights, spacing = _surface(vertices, tri, 630000)
+    face_tri, eyeballs = eyes.islands(
+        vertices, tri, {name: groups[name][keep] for name in eyes.EYE_NAMES},
+        model['joint_names'], joints, model['bone_aligned_template_joint_orientations'])
+    mouth_groups = {name: groups[name][keep] for name in mouth.GROUPS}
+    exterior = tri[face_tri]
+    density = mouth.sampling_density(exterior, mouth_groups)
+    corners, weights, scales = _surface(vertices, exterior, 630000, density)
+    spacing = float(scales.max())
     points = np.einsum('ijk,ij->ik',vertices[corners],weights)
     a,b,c = vertices[corners].transpose(1,0,2)
     normals = np.cross(b-a,c-a)
@@ -192,7 +214,7 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
         posed = vertices + np.einsum('i,ijk->jk',expression,basis[:,keep])
         offset = np.einsum('ijk,ij->ik',posed[corners],weights)
         foreground, hair = appearance.selfie_masks(photo, segmenter) if segmenter else (None, None)
-        mask, rgb, direction = visible(offset, pose, photo, spacing, foreground)
+        mask, rgb, direction = visible(offset, pose, photo, spacing, foreground, exclusion_masks.get(i))
         incidence = np.abs(normals @ direction)
         score = (.12 + .88 * incidence**2) * mask
         if i == 0:
@@ -229,6 +251,7 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
         colors += rgb * score[:,None]
         total += score
     seen = total > .0001
+    sampled = seen.copy()
     if seen.mean() < .1:
         raise ValueError('Insufficient visible surface')
     colors[seen] /= total[seen,None]
@@ -253,34 +276,48 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
         register_ears(vertices, center, ear_retention)
         points = np.einsum('ijk,ij->ik',vertices[corners],weights)
     fade = appearance.bust_fade(vertices, region[keep] > 0)
-    colors = appearance.finish_bust(points, colors, hand)
-    for name, color in [('mouth_sock',[57,22,25]), ('gums',[132,63,63]),
-                        ('teeth',[219,207,188]), ('tongue',[186,83,96])]:
-        colors[groups[name][keep][corners[:,0]]] = color
-    for i, name in enumerate(['left_eye','right_eye']):
-        eye = groups[name][keep][corners[:,0]]
-        x,y,_ = (points-joints[i+6]).T
-        colors[eye] = [179,164,152]
-        colors[eye & (np.hypot(x,y+.0006)<.0064)] = [39,24,21]
-        colors[eye & (np.hypot(x,y+.0006)<.0034)] = [12,9,10]
+    colors = mouth.shade(colors, normals, mouth.group_weights(corners, weights, mouth_groups),
+                         sampled=sampled)
     records = np.empty(len(points), dtype=[
         ('position','<f4',3),('scale','<f4',3),('rgba','u1',4),('wxyz','u1',4)])
     records['position'] = points - center
-    records['scale'] = spacing * .83
+    records['scale'] = scales[:, None] * .83
     records['rgba'][:,:3] = colors.clip(0,255)
     records['rgba'][:,3] = 245
     records['wxyz'] = [255,128,128,128]
+    # Eyes are generated as separate rigid surface samples, never projected
+    # from the capture. Keep them on their own triangles for joint binding.
+    eye_records = []
+    for eye_tri, pivot, radius in eyeballs:
+        eye_corners, eye_weights, eye_steps = _surface(vertices, eye_tri, 4800)
+        step = float(eye_steps[0])
+        eye_points = np.einsum('ijk,ij->ik', vertices[eye_corners], eye_weights)
+        layer = np.empty(len(eye_points), dtype=records.dtype)
+        layer['position'] = eye_points - center
+        layer['scale'] = [step*.83, step*.83, step*.28]
+        layer['rgba'][:, :3] = eyes.materials(eye_points, pivot, radius).clip(0,255)
+        layer['rgba'][:, 3] = 250
+        layer['wxyz'] = eyes.frames(vertices, eye_corners, pivot)
+        eye_records.append(layer)
+    records = np.concatenate((records, *eye_records))
+    expressions_json = json.dumps(
+        np.vstack((channels[:3], channels[texture_count:], controls.targets())).tolist(),
+        allow_nan=False)
     out.mkdir(parents=True, exist_ok=True)
     write_pack(out/'persona.gnmpack',model,vertices-center,joints-center,tri,basis,keep,fade,region[keep])
     records.tofile(out/'persona.splat')
     sample_opacity = np.einsum('ij,ij->i', fade[corners], weights) * (~hand)
-    preview(out/'preview.png',points-center,records['rgba'][:,:3],opacity=sample_opacity)
+    preview_points = records['position']
+    eye_count = sum(map(len, eye_records))
+    sample_opacity = np.r_[sample_opacity, np.ones(eye_count)]
+    tolerance = np.r_[np.full(len(points), .004), np.full(eye_count, .0007)]
+    preview(out/'preview.png',preview_points,records['rgba'][:,:3],opacity=sample_opacity,
+            depth_tolerance=tolerance)
     if preview_turns:
         for label, angle in [('left', -32), ('right', 32)]:
-            preview(out/f'preview-{label}.png', points-center, records['rgba'][:,:3],
-                    angle=angle, opacity=sample_opacity)
-    (out/'expressions.json').write_text(json.dumps(
-        np.vstack((channels[:3], channels[texture_count:], controls.targets())).tolist(), allow_nan=False))
+            preview(out/f'preview-{label}.png', preview_points, records['rgba'][:,:3],
+                    angle=angle, opacity=sample_opacity, depth_tolerance=tolerance)
+    (out/'expressions.json').write_text(expressions_json)
     return records
 
 
@@ -293,14 +330,28 @@ def read_photo(path):
         return np.asarray(image)
 
 
-def export_persona(images: list[Path], out: Path, *, texture_count=3, preview_turns=False):
+def export_persona(images: list[Path], out: Path, *, texture_count=3, preview_turns=False, exclusion_paths=None):
     if not 3 <= texture_count <= 5 or not texture_count <= len(images) <= texture_count + 4:
         raise ValueError('Expected three neutral views, up to two extra texture views and up to four expressions')
     photos = [read_photo(path) for path in images]
+    exclusions = {}
+    for slot, path in (exclusion_paths or {}).items():
+        if not isinstance(slot, int) or not 0 <= slot < texture_count:
+            raise ValueError('Texture exclusion slot outside active texture frames')
+        with Image.open(path) as mask:
+            if mask.width * mask.height > 16000000:
+                raise ValueError('Texture exclusion mask too large')
+            mask = ImageOps.exif_transpose(mask).convert('L')
+            h, w = photos[slot].shape[:2]
+            if abs(mask.width/mask.height - w/h) > .003:
+                raise ValueError('Texture exclusion mask aspect ratio must match the source')
+            mask = mask.resize((w,h), Image.Resampling.BILINEAR)
+            exclusions[slot] = np.asarray(mask) > 0
     observations = body.detect(photos)
     model = body.load()
     fit = body.fit(model, observations, neutral_count=texture_count)
     for error, landmarks in zip(fit[5], observations):
         if not np.isfinite(error) or error > np.ptp(landmarks[:,0])*.1:
             raise ValueError('Landmark fit failed quality check')
-    return build(model,fit,photos,out,texture_count=texture_count,preview_turns=preview_turns)
+    return build(model,fit,photos,out,texture_count=texture_count,preview_turns=preview_turns,
+                 exclusion_masks=exclusions)

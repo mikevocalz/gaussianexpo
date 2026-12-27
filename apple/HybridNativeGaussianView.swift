@@ -1,0 +1,22 @@
+import NitroModules
+import UIKit
+
+final class HybridNativeGaussianView: HybridNativeGaussianViewSpec {
+  let view: GaussianMetalView = MainActor.assumeIsolated { GaussianMetalView() }
+
+  var sceneId: Double?
+  var camera: Camera?
+  var onReady: (any Callback<(), Void>)?
+  var onError: (any Callback<(String), Void>)?
+
+  func afterUpdate() {
+    MainActor.assumeIsolated { [view, sceneId, camera, onReady, onError] in
+      view.renderer.update(
+        scene: sceneId.map { UInt32($0) } ?? 0,
+        camera: camera,
+        onReady: onReady,
+        onError: onError
+      )
+    }
+  }
+}

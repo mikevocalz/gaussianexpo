@@ -1,0 +1,19 @@
+import type { ViewProps } from 'react-native';
+import type { GaussianScene } from './specs/GaussianScene.nitro';
+import { NativeGaussianViewComponent, type Camera } from './specs/NativeGaussianView.nitro';
+
+export interface GaussianViewProps extends Pick<ViewProps, 'style' | 'testID'> {
+  /** The scene to draw. The view is transparent without one. */
+  scene?: GaussianScene;
+  /** Frames the whole scene from the front if left out. */
+  camera?: Camera;
+  /** Called after the first frame of each scene. */
+  onReady?: () => void;
+  /** Called when the scene or camera cannot be used, or when the GPU fails. */
+  onError?: (message: string) => void;
+}
+
+/** Draws a scene with Metal or Vulkan. The area behind the splats is transparent. */
+export function GaussianView({ scene, ...props }: GaussianViewProps) {
+  return <NativeGaussianViewComponent {...props} sceneId={scene?.id} />;
+}

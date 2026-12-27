@@ -1,0 +1,51 @@
+{
+  "version": 2,
+  "classes": {
+    "GaussianScene": {
+      "android": {
+        "implementation": {
+          "className": "HybridGaussianScene",
+          "include": "\"HybridGaussianScene.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridGaussianScene",
+          "include": "\"HybridGaussianScene.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "GnmRig": {
+      "android": {
+        "implementation": {
+          "className": "HybridGnmRig",
+          "include": "\"HybridGnmRig.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridGnmRig",
+          "include": "\"HybridGnmRig.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "NativeGaussianView": {
+      "android": {
+        "implementation": {
+          "className": "HybridNativeGaussianView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridNativeGaussianView"
+        },
+        "language": "swift"
+      }
+    }
+  }
+}

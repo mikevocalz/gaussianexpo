@@ -1,0 +1,29 @@
+[package]
+name = "gaussian-gnm"
+description = "GNM Body v4 evaluation and splat-to-surface binding"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Reads Google's published .npz files. Apps load the smaller .gnmpack files instead.
+npz = ["dep:zip"]
+
+[dependencies]
+bytemuck.workspace = true
+gaussian-core.workspace = true
+thiserror.workspace = true
+zip = { workspace = true, optional = true }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "gnm-pack"
+required-features = ["npz"]
+
+[[bin]]
+name = "gnm-demo-cloud"
+required-features = ["npz"]

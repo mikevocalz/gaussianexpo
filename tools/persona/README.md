@@ -33,8 +33,10 @@ python fit_capture_video.py /path/to/private-capture.mp4 /path/to/private-fit --
 
 The first three timestamps are in **capture-role order**, not necessarily chronological. Up to four subsequent timestamps can inform expression fitting. Pass up to two additional neutral, farther side views using `--texture-seconds`; they are only used for projection, not for identity or the expression presets. The CLI extracts temporary JPEG frames locally without audio and removes them after the fit. Keep the output rig, splats, images and any footage out of Git. The original remains untouched.
 
-Review front and both turns before saving. The fit uses neutral views for identity, rejects poor landmarks, aligns exposure using overlap with the frontal texture, and adds a subtle edge tint and fade at the lower bust. It does not reconstruct strand geometry or unseen surfaces. If practical, capture without reflective glasses so pupils and eyelids are visible; glasses are not yet a separately tracked 3D accessory. The offline preview is not proof of mobile or headset tracking.
+Review front and both turns before saving. The fit uses neutral views for identity, rejects poor landmarks, aligns exposure using overlap with the frontal texture, and fades the lower bust without applying any tint to the saved splat colors. The offline preview and the companion app opt in to a separate soft backplate behind the transparent bust. The companion treatment is screen-space for its fixed portrait camera; arbitrary cameras, older assets with baked tint, and headset presentation are not covered by this effect. It does not reconstruct strand geometry or unseen surfaces. If practical, capture without reflective glasses so pupils and eyelids are visible; glasses are not yet a separately tracked 3D accessory. The offline preview is not proof of mobile or headset tracking.
 
 ```sh
 python -m unittest test_appearance test_persona_host test_ears
 ```
+
+To verify the presentation without a capture or model weights, run `python -m unittest discover -s tools/persona -p 'test_presentation.py' -v` from the repository root. Regenerate the shared app backplate with `python tools/persona/presentation.py example/assets/persona-bust-halo.png`.

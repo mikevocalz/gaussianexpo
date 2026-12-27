@@ -189,6 +189,24 @@ impl SplatRenderer {
         }
     }
 
+    /// Checks whether the cloud can fit before changing the active scene.
+    ///
+    /// # Errors
+    /// Returns an error when the cloud cannot fit even without view-dependent colour.
+    pub fn validate_cloud_size(&self, splats: usize) -> Result<(), RenderError> {
+        Self::validate_cloud_size_for(splats, self.binding_byte_limit())
+    }
+
+    fn binding_byte_limit(&self) -> usize {
+        let limits = self.device.limits();
+        limits.max_storage_buffer_binding_size.min(limits.max_buffer_size) as usize
+    }
+
+    fn validate_cloud_size_for(splats: usize, binding_byte_limit: usize) -> Result<(), RenderError> {
+        let limit = binding_byte_limit / size_of::<SplatInstance>();
+        if splats > limit { Err(RenderError::TooManySplats { splats, limit }) } else { Ok(()) }
+    }
+
     /// Uploads a cloud in its original placement, replacing the previous one.
     ///
     /// View-dependent colour is reduced to the highest degree that fits the GPU's buffer limit.
@@ -196,18 +214,21 @@ impl SplatRenderer {
     /// # Errors
     /// Returns an error when the cloud does not fit even without view-dependent colour.
     pub fn set_cloud(&mut self, cloud: &GaussianCloud) -> Result<(), RenderError> {
+        self.set_cloud_with_limit(cloud, self.binding_byte_limit())
+    }
+
+    fn set_cloud_with_limit(&mut self, cloud: &GaussianCloud, largest: usize) -> Result<(), RenderError> {
+        // Reject oversized replacements without disturbing the existing render state.
+        Self::validate_cloud_size_for(cloud.len(), largest)?;
         self.buffers = None;
         self.sorted_view = None;
-        self.instances.clear();
+        self.visible = 0;
         if cloud.is_empty() {
+            self.instances = Vec::new();
+            self.sorter = DepthSorter::default();
             return Ok(());
         }
-        let limits = self.device.limits();
-        let largest = limits.max_storage_buffer_binding_size.min(limits.max_buffer_size) as usize;
-        let limit = largest / size_of::<SplatInstance>();
-        if cloud.len() > limit {
-            return Err(RenderError::TooManySplats { splats: cloud.len(), limit });
-        }
+        self.instances.clear();
         let sh_degree = (0..=cloud.sh_degree())
             .rev()
             .find(|degree| sh_stride(*degree) * 4 * cloud.len() <= largest)
@@ -341,4 +362,44 @@ pub(crate) fn instance() -> wgpu::Instance {
         backends: wgpu::Backends::METAL | wgpu::Backends::VULKAN,
         ..wgpu::InstanceDescriptor::new_without_display_handle()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gaussian_core::GaussianSplat;
+
+    #[test]
+    fn oversized_cloud_keeps_previous_state_and_clear_releases_instances() {
+        let adapter =
+            pollster::block_on(instance().request_adapter(&wgpu::RequestAdapterOptions::default())).unwrap();
+        let mut renderer = SplatRenderer::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).unwrap();
+        let mut cloud = GaussianCloud::default();
+        let splat = GaussianSplat {
+            position: [0.0, 0.0, -1.0],
+            scale: [0.3; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            opacity: 1.0,
+            color_dc: [0.0; 3],
+        };
+        cloud.push(splat, &[]).unwrap();
+        let one = size_of::<SplatInstance>();
+        renderer.set_cloud_with_limit(&cloud, one).unwrap();
+        cloud.push(splat, &[]).unwrap();
+        assert!(matches!(
+            renderer.set_cloud_with_limit(&cloud, one),
+            Err(RenderError::TooManySplats { splats: 2, limit: 1 })
+        ));
+        assert_eq!(renderer.instances.len(), 1);
+        assert!(renderer.buffers.is_some());
+        let mut next = GaussianCloud::default();
+        next.push(GaussianSplat { position: [1.0, 0.0, -2.0], ..splat }, &[]).unwrap();
+        renderer.set_cloud_with_limit(&next, one).unwrap();
+        assert_eq!(renderer.instances[0].position, [1.0, 0.0, -2.0]);
+        assert!(renderer.instances.capacity() > 0);
+        renderer.set_cloud(&GaussianCloud::default()).unwrap();
+        assert_eq!(renderer.instances.capacity(), 0);
+        assert_eq!(renderer.visible, 0);
+        assert!(renderer.buffers.is_none());
+    }
 }

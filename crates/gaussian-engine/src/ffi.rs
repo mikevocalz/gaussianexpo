@@ -519,8 +519,7 @@ pub unsafe extern "C" fn gaussian_view_resize(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gaussian_view_set_scene(view: *mut GaussianView, scene: u32) -> GaussianStatus {
     let set = |view: &mut View| {
-        view.set_scene(if scene == 0 { None } else { Some(self::scene(scene)?) });
-        Ok(())
+        view.set_scene(if scene == 0 { None } else { Some(self::scene(scene)?) }).map_err(text)
     };
     // SAFETY: guaranteed by the caller.
     unsafe { with_view(view, set) }

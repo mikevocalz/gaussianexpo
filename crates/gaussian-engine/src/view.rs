@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use gaussian_core::{
-    Camera,
+    Bounds, Camera,
     glam::{Mat4, Vec3, Vec4},
 };
 use gaussian_render::{FrameOutcome, RenderError, SurfaceRenderer};
@@ -26,12 +26,14 @@ impl Lens {
     }
 
     /// Faces the front of `scene` from far enough to see all of it.
-    pub fn framing(scene: &Scene) -> Self {
-        let bounds = scene.placed_bounds();
+    pub fn framing(bounds: Bounds, [width, height]: [u32; 2]) -> Self {
         let radius = (bounds.min.distance(bounds.max) * 0.5).max(1e-3);
         let target = bounds.min.midpoint(bounds.max);
         let vertical_fov = 0.7_f32;
-        let distance = radius / (vertical_fov * 0.5).sin();
+        let vertical_half_angle = vertical_fov * 0.5;
+        let aspect = width as f32 / height as f32;
+        let horizontal_half_angle = (vertical_half_angle.tan() * aspect).atan();
+        let distance = radius / vertical_half_angle.min(horizontal_half_angle).sin();
         Self {
             eye: target + Vec3::Z * distance,
             target,
@@ -86,9 +88,16 @@ impl View {
     }
 
     /// Sets or clears the scene.
-    pub fn set_scene(&mut self, scene: Option<Arc<Scene>>) {
+    ///
+    /// # Errors
+    /// Returns an error if the new scene cannot fit on this GPU; the current scene stays active.
+    pub fn set_scene(&mut self, scene: Option<Arc<Scene>>) -> Result<(), RenderError> {
+        if let Some(scene) = &scene {
+            self.surface.renderer().validate_cloud_size(scene.cloud().len())?;
+        }
         self.dirty = true;
         self.scene = scene;
+        Ok(())
     }
 
     /// Sets the camera, or returns to automatic framing.
@@ -114,10 +123,11 @@ impl View {
         if !self.dirty {
             return Ok(RenderOutcome::Unchanged);
         }
+        let size = self.surface.size();
         let camera = self
             .lens
-            .or_else(|| self.scene.as_deref().map(Lens::framing))
-            .and_then(|lens| lens.camera(self.surface.size()))
+            .or_else(|| self.scene.as_deref().map(|scene| Lens::framing(scene.placed_bounds(), size)))
+            .and_then(|lens| lens.camera(size))
             .unwrap_or(Camera { view: Mat4::IDENTITY, projection: Mat4::IDENTITY });
         match self.surface.render(&camera, self.background.to_array())? {
             FrameOutcome::Presented => {
@@ -125,6 +135,31 @@ impl View {
                 Ok(RenderOutcome::Presented)
             }
             FrameOutcome::Skipped => Ok(RenderOutcome::Skipped),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn auto_framing_fits_bounds_after_resizing_to_portrait() {
+        let bounds = Bounds { min: Vec3::new(-1.0, -0.2, -0.1), max: Vec3::new(1.0, 0.2, 0.1) };
+        let landscape = [800, 400];
+        let portrait = [400, 800];
+        assert!(Lens::framing(bounds, portrait).eye.z > Lens::framing(bounds, landscape).eye.z);
+        for size in [landscape, portrait] {
+            let camera = Lens::framing(bounds, size).camera(size).unwrap();
+            for x in [bounds.min.x, bounds.max.x] {
+                for y in [bounds.min.y, bounds.max.y] {
+                    for z in [bounds.min.z, bounds.max.z] {
+                        let p = camera.projection * camera.view * Vec4::new(x, y, z, 1.0);
+                        assert!(p.w > 0.0 && p.x.abs() < p.w && p.y.abs() < p.w, "{size:?} {p:?}");
+                        assert!(p.z >= 0.0 && p.z <= p.w, "{size:?} {p:?}");
+                    }
+                }
+            }
         }
     }
 }

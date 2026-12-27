@@ -106,6 +106,6 @@ const camera: Camera = {
 ## Errors and operational guidance
 
 - Scene loading, rig loading and binding are asynchronous. Catch their rejections. Parameter setters are synchronous and can throw on invalid input.
-- Native rendering errors are reported through onError. A GPU failure may require recreating the view.
+- Native rendering errors are reported through onError. If a scene exceeds the device’s buffer limit, the view keeps its last accepted scene; select a smaller scene without remounting. An actual GPU failure may require recreating the view.
 - Successful decode does not guarantee the cloud is correctly oriented or aligned to a rig.
 - The engine caps decoded cloud memory at 512 MiB; large assets may be rejected or exceed device GPU limits.

@@ -157,8 +157,7 @@ impl SceneSync {
             return Ok(false);
         }
         if self.uploaded.as_ref().is_none_or(|uploaded| uploaded.scene != scene.serial) {
-            // Stays `None` if the upload fails, so the next frame tries again.
-            self.uploaded = None;
+            // Validation failures keep the previous cloud and its upload record intact.
             renderer.set_cloud(&scene.cloud)?;
         }
         if let (Some(attachment), Some(pose)) = (&attachment, &pose) {

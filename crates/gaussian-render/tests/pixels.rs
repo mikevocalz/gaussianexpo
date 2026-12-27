@@ -141,3 +141,21 @@ fn an_empty_cloud_draws_the_background() {
     let image = render(&[], &front(), [1.0, 1.0, 1.0, 0.5]);
     assert_near(image.pixel(CENTER, CENTER), [0.5; 4]);
 }
+
+#[test]
+fn clearing_a_drawn_cloud_and_loading_again_reuses_the_renderer() {
+    let mut cloud = GaussianCloud::default();
+    cloud.push(splat(Vec3::ZERO, Vec3::X), &[]).unwrap();
+    let mut renderer = ImageRenderer::new().unwrap();
+    renderer.renderer().set_cloud(&cloud).unwrap();
+    let before = renderer.render(SIZE, SIZE, &front(), CLEAR).unwrap();
+    assert_near(before.pixel(CENTER, CENTER), [1.0, 0.0, 0.0, 1.0]);
+
+    renderer.renderer().set_cloud(&GaussianCloud::default()).unwrap();
+    let cleared = renderer.render(SIZE, SIZE, &front(), CLEAR).unwrap();
+    assert!(cleared.pixels.iter().all(|&byte| byte == 0));
+
+    renderer.renderer().set_cloud(&cloud).unwrap();
+    let restored = renderer.render(SIZE, SIZE, &front(), CLEAR).unwrap();
+    assert_eq!(restored, before);
+}

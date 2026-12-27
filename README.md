@@ -120,3 +120,22 @@ The CI workflow additionally builds the example for Android and iOS, launches it
 ## License
 
 GaussianExpo source is [MIT](LICENSE). GNM and its model weights are Google's work under [Apache-2.0](https://github.com/google/GNM/blob/main/LICENSE); they are downloaded separately and are not included in this repository.
+
+## View a Nitro Forge capture
+
+Follow the [receiver setup](https://github.com/mikevocalz/nitro-forge/blob/feature/persona-companion/native/persona/tools/README.md#connect-a-phone-to-gaussianexpo) and build the example as above, including the sample assets. Set EXPO_PUBLIC_PERSONA_ORIGIN to the same private HTTPS origin in both apps and restart Metro. Leave it unset for the standard mannequin demo.
+
+In My Personas, enter the receiver key, select a saved capture by ID and cycle through the captured expressions. Disconnect clears the in-memory selection and key. Deleting a persona permanently removes it from the receiver. Only use a trusted private receiver. The example accepts native rig data and stores no credentials in configuration.
+
+The companion renders a fitted Head v3 with one joint and 383 expression channels. The turntable is a preview animation. The Body v4 example and its hands remain separate. A host with calibrated tracking can drive either rig through the SDK.
+
+```ts
+import { createPersonaDriver } from 'gaussianexpo';
+
+// timeline implements sample(seconds) in the loaded rig's channel order.
+const driver = createPersonaDriver(rig, timeline);
+driver.frame(seconds, trackedExpressionOrUndefined, jointAxisAngles);
+driver.reset(); // on seek or disconnect
+```
+
+Use monotonic seconds, finite weights and three radians per joint in rig order. Tracking takes priority over audio. Missing tracking uses the supplied timeline, such as a calibrated Forge PersonaPerformance. Provide a neutral vector to release a held pose. This adapter does not acquire XR sensor data, implement voice inference or convert between GNM versions. Run the adapter tests with Node 24 using `node --test tests/performance.mjs`.

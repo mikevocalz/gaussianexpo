@@ -39,6 +39,8 @@ def mask(case, glasses):
                 paint("lower_teeth", 69, 37, 4, 22)
             if case == "tongue_l":
                 paint("tongue", 62, 44, 8, 8)
+            if case == "tongue_out":
+                paint("tongue", 65, 44, 15, 8)
     return result
 
 
@@ -56,7 +58,7 @@ class FaceDetailGateTest(unittest.TestCase):
                               "held_out": True, "reference_mask": ref, "render_mask": render})
             data = {"subject": "fixture", "frames": cases}
             self.assertTrue(evaluate(data, root)["pass"])
-            self.assertEqual(len(cases), 57)
+            self.assertEqual(len(cases), 60)
             path, report = root / "capture.json", root / "report.json"
             cli = [sys.executable, str(Path(__file__).with_name("face_detail_gate.py")),
                    str(path), str(report)]

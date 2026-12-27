@@ -12,7 +12,7 @@ python tools/persona/face_detail_gate.py /private/face-cases.json /private/repor
 python -m unittest discover -s tools/persona -p test_face_detail_gate.py -v
 ```
 
-Exit 0 requires all 57 cases, exit 1 means missing/failed checks, and exit 2
+Exit 0 requires all 60 cases, exit 1 means missing/failed checks, and exit 2
 means invalid evidence. Reports are new files only. No network access is used.
 
 ## Evidence
@@ -61,7 +61,7 @@ Use subject-relative anatomy labels and viewer-relative gaze directions.
 
 - Front, left three-quarter and right three-quarter: neutral gaze, four
   gaze directions, each unilateral blink and both closed; smile, M/B/P
-  closures, rounded vowel, wide vowel and L tongue position.
+  closures, rounded vowel, wide vowel, L tongue position and tongue extension.
 - All three views with glasses: neutral, left/right gaze and both closed.
 - Comparison is per feature; a reference-visible feature needs IoU >= .60
   and a reference-hidden feature must not leak any labeled pixels. Required

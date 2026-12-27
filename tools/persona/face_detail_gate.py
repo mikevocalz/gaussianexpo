@@ -20,7 +20,7 @@ ORAL = set(MOUTH[2:])
 VIEWS = ("front", "left_3q", "right_3q")
 EYE_CASES = ("neutral", "look_left", "look_right", "look_up", "look_down",
              "blink_left", "blink_right", "blink_both")
-MOUTH_CASES = ("smile", "m_closed", "b_closed", "p_closed", "rounded_vowel", "wide_vowel", "tongue_l")
+MOUTH_CASES = ("smile", "m_closed", "b_closed", "p_closed", "rounded_vowel", "wide_vowel", "tongue_l", "tongue_out")
 CLOSED = {"m_closed", "b_closed", "p_closed"}
 GLASSES_CASES = ("neutral", "look_left", "look_right", "blink_both")
 MIN_REFERENCE_PIXELS = 8
@@ -56,7 +56,7 @@ def _required_visibility(case, glasses):
         show.add("upper_teeth")
     if case == "wide_vowel":
         show.update(("upper_teeth", "lower_teeth"))
-    if case == "tongue_l":
+    if case in ("tongue_l", "tongue_out"):
         show.add("tongue")
     return show, set()
 

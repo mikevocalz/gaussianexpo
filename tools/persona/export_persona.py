@@ -8,6 +8,7 @@ from PIL import Image, ImageOps
 import appearance
 import body
 import controls
+import mouth
 
 
 def write_pack(path, model, vertices, joints, triangles, expressions, keep, fade, regions):
@@ -56,19 +57,22 @@ def write_pack(path, model, vertices, joints, triangles, expressions, keep, fade
         array(np.take_along_axis(weights, indices, axis=1).ravel(), '<f4')
 
 
-def _surface(vertices, triangles, count=120000):
+def _surface(vertices, triangles, count=120000, density=None):
     """Stratify by triangle area, then draw uniform barycentrics per sample."""
     a, b, c = vertices[triangles].transpose(1, 0, 2)
     areas = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
-    total = areas.sum()
+    weighted = areas if density is None else areas * density
+    total = weighted.sum()
     if not 0 < total < 1:
         raise ValueError('Invalid head surface area')
     rng = np.random.default_rng(0)
     bins = (np.arange(count) + rng.random(count)) * (total / count)
-    indices = np.searchsorted(areas.cumsum(), bins, side='right')
+    indices = np.searchsorted(weighted.cumsum(), bins, side='right')
     u, v = rng.random((2, count))
     r = np.sqrt(u)
-    return triangles[indices], np.stack([1-r, r*(1-v), r*v], axis=1), np.sqrt(total / count)
+    local_density = np.ones(count) if density is None else density[indices]
+    return (triangles[indices], np.stack([1-r, r*(1-v), r*v], axis=1),
+            np.sqrt(total / count / local_density))
 
 
 def visible(points, pose, photo, spacing, foreground=None):
@@ -171,7 +175,10 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
     tri = tri[keep[tri].all(axis=1)]
     tri = (keep.cumsum()-1)[tri]
     vertices = v[keep]
-    corners, weights, spacing = _surface(vertices, tri, 630000)
+    mouth_groups = {name: groups[name][keep] for name in mouth.GROUPS}
+    density = mouth.sampling_density(tri, mouth_groups)
+    corners, weights, scales = _surface(vertices, tri, 630000, density)
+    spacing = float(scales.max())
     points = np.einsum('ijk,ij->ik',vertices[corners],weights)
     a,b,c = vertices[corners].transpose(1,0,2)
     normals = np.cross(b-a,c-a)
@@ -229,6 +236,7 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
         colors += rgb * score[:,None]
         total += score
     seen = total > .0001
+    sampled = seen.copy()
     if seen.mean() < .1:
         raise ValueError('Insufficient visible surface')
     colors[seen] /= total[seen,None]
@@ -254,9 +262,8 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
         points = np.einsum('ijk,ij->ik',vertices[corners],weights)
     fade = appearance.bust_fade(vertices, region[keep] > 0)
     colors = appearance.finish_bust(points, colors, hand)
-    for name, color in [('mouth_sock',[57,22,25]), ('gums',[132,63,63]),
-                        ('teeth',[219,207,188]), ('tongue',[186,83,96])]:
-        colors[groups[name][keep][corners[:,0]]] = color
+    colors = mouth.shade(colors, normals, mouth.group_weights(corners, weights, mouth_groups),
+                         sampled=sampled)
     for i, name in enumerate(['left_eye','right_eye']):
         eye = groups[name][keep][corners[:,0]]
         x,y,_ = (points-joints[i+6]).T
@@ -266,7 +273,7 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
     records = np.empty(len(points), dtype=[
         ('position','<f4',3),('scale','<f4',3),('rgba','u1',4),('wxyz','u1',4)])
     records['position'] = points - center
-    records['scale'] = spacing * .83
+    records['scale'] = scales[:, None] * .83
     records['rgba'][:,:3] = colors.clip(0,255)
     records['rgba'][:,3] = 245
     records['wxyz'] = [255,128,128,128]

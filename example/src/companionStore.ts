@@ -23,7 +23,7 @@ async function download(id: string, signal: AbortSignal) {
   const get = (file: string) => request('/' + id + file, signal);
   const info = await (await get('')).json();
   if (info.model !== 'gnm-body-v4.0' || info.state !== 'saved' || !Array.isArray(info.steps) || info.steps.length < 3 ||
-      info.steps.length > 13 || !info.steps.every((s: unknown) => typeof s === 'string')) {
+      info.steps.length > 15 || !info.steps.every((s: unknown) => typeof s === 'string')) {
     throw new Error('Expected a saved persona');
   }
   const binary = async (path: string) => {

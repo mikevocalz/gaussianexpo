@@ -17,7 +17,7 @@ Provide the key to your own device privately. Bind a trusted HTTPS gateway to th
 
 Select a neutral front and two opposite 25–35 degree views with both eyes visible. Optional inputs include both smiles, raised brows and closed eyes. Use even light and one face per JPEG under 16 megapixels. Full profiles may fail detection. Review manually for pose coverage and blurring. Automatic capture, video import and hand scanning are outstanding.
 
-The exporter fits face identity directly to Body v4 with a sparse landmark correspondence, projects three photo textures and packages a bust with independently hideable template hands. Head and OpenXR Head supply the expression conversion only. Occluded texture is estimated. Oral surfaces and eyes use simple colors. Hair and beard have no separate geometry.
+The exporter fits face identity directly to Body v4 with a sparse landmark correspondence, projects three photo textures and packages a bust with independently hideable template hands. Head and OpenXR Head supply the expression conversion only. Occluded texture is estimated. The oral pass samples the model’s existing lip, mouth sock, upper/lower dentition and tongue surfaces separately. Oral anatomy is template-based, not reconstructed from photos. Hair and beard have no separate geometry.
 
 For offline calibration, build accepts optional profiles as tuples of model X sign, RGB image, top and bottom ear pixels, rear edge X, ear width and horizontal lobe drift. Set ear_retention between zero and one to reduce protrusion. This requires manual measurements from full profiles and is separate from the phone workflow.
 
@@ -38,3 +38,27 @@ Review front and both turns before saving. The fit uses neutral views for identi
 ```sh
 python -m unittest test_appearance test_persona_host test_ears
 ```
+
+## Mouth geometry and template checks
+
+The exporter uses smaller, denser oral splats and interpolated lip materials
+on the baked Body v4 mesh. Upper teeth remain head-fixed; lower teeth follow
+the jaw expression; tongue-up and tongue-out are separate input channels.
+The closed speech preset uses the neutral coefficients. The receiver also
+ships open, rounded, raised tongue-tip (L), and tongue-out targets. These are
+discrete geometry presets, not automatic speech animation.
+
+With the same three model files as the exporter, run:
+
+```sh
+python -m unittest discover -s . -p 'test_mouth.py' -v
+python render_mouth_qa.py "$HOME/private-mouth-template-check"
+```
+
+The second command draws five poses at three angles into unfiltered grayscale
+material-ID PNGs (upper/lower lip 7/8, upper/lower teeth 9/10, tongue 11,
+mouth cavity 12), alongside color-coded reference images and a front-view
+report. Skin, gums and unscored background use ID 0. The CPU reference uses
+the real model's mesh and depth, not the native splat renderer. Passing the
+template tests does not guarantee the same lip seal for a personalized fit,
+native transparency/depth ordering, or device speech tracking.

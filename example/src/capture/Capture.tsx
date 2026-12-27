@@ -65,7 +65,7 @@ export function Capture() {
         finish();
       })} />
     </> : step ? <>
-      <Text style={{ color: 'white' }}>Choose an evenly lit JPEG from Files. Keep your whole head in frame.</Text>
+      <Text style={{ color: 'white' }}>Choose an evenly lit JPEG from Files. Include your hairline, both ears if visible, and the bottom of your chin. If practical, capture without reflective glasses to keep your eyes visible.</Text>
       <Button disabled={busy} title={'Choose ' + step.label} onPress={() => void run(async () => {
         const picked = await File.pickFileAsync({ mimeTypes: ['image/jpeg'] });
         if (!picked.canceled) update({ samples: [...samples, { stepId: step.id, filePath: picked.result.uri }], index: index+1 });

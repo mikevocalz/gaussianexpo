@@ -50,7 +50,7 @@ def project(points, pose):
     return points @ pose[:, :3].T + pose[:, 3]
 
 
-def fit(model, observations, iterations=12):
+def fit(model, observations, iterations=12, neutral_count=3):
     ids = np.array(MAP['vertices'])
     weights = np.array(MAP['weights'])
     def sparse(v):
@@ -77,14 +77,21 @@ def fit(model, observations, iterations=12):
         return np.einsum('knc,k->nc', modes, values)
     for _ in range(iterations):
         rows, residuals = [], []
-        for pose, obs, ex in zip(cameras, observations, channels):
-            rows.append(design(shape, pose))
-            residuals.append((obs - project(neutral + delta(movement, ex), pose)).ravel())
+        # Identity comes from neutral front and opposing turns only; a smile or open
+        # mouth should adjust expression, not permanently change the jawline.
+        for pose, obs, ex in zip(cameras[:3], observations[:3], channels[:3]):
+            raw = obs - project(neutral + delta(movement, ex), pose)
+            error = np.linalg.norm(obs - project(neutral + delta(shape, identity[face])
+                                                + delta(movement, ex), pose), axis=1)
+            reference = max(np.median(error), 1.)
+            weight = np.sqrt(np.minimum(1., 2.5 * reference / np.maximum(error, 1e-6)))
+            rows.append(design(shape, pose) * np.repeat(weight, 2)[:, None])
+            residuals.append((raw * weight[:, None]).ravel())
         identity[face] = solve(np.vstack(rows), np.concatenate(residuals), 12).clip(-3, 3)
         rest = neutral + delta(shape, identity[face])
         for i, (pose, obs) in enumerate(zip(cameras, observations)):
             residual = (obs - project(rest, pose)).ravel()
-            channels[i] = solve(design(movement, pose), residual, 25 if i < 3 else 10).clip(-3, 3)
+            channels[i] = solve(design(movement, pose), residual, 25 if i < neutral_count else 10).clip(-3, 3)
             cameras[i] = camera(rest + delta(movement, channels[i]), obs)
     errors = [np.sqrt(np.mean(np.sum((project(rest + delta(movement, ex), pose) - obs)**2, axis=1)))
               for ex, pose, obs in zip(channels, cameras, observations)]

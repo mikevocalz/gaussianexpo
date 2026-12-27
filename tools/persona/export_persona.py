@@ -1,9 +1,11 @@
 """Photo-projected Body v4 bust with a baked identity and the original rig."""
 import json
+import os
 from pathlib import Path
 import struct
 import numpy as np
 from PIL import Image, ImageOps
+import appearance
 import body
 import controls
 
@@ -69,9 +71,10 @@ def _surface(vertices, triangles, count=120000):
     return triangles[indices], np.stack([1-r, r*(1-v), r*v], axis=1), np.sqrt(total / count)
 
 
-def visible(points, pose, photo, spacing):
+def visible(points, pose, photo, spacing, foreground=None):
     h, w = photo.shape[:2]
-    xy = np.rint(body.project(points, pose)).astype(int)
+    xy_float = body.project(points, pose)
+    xy = np.rint(xy_float).astype(int)
     x, y = xy.T
     direction = -np.cross(*pose[:, :3])
     norm = np.linalg.norm(direction)
@@ -83,10 +86,22 @@ def visible(points, pose, photo, spacing):
     depth = np.full(((h+cell-1)//cell)*((w+cell-1)//cell), -np.inf)
     np.maximum.at(depth, bins, z[valid])
     valid[valid] = z[valid] >= depth[bins] - 5 * spacing
-    return valid, photo[y.clip(0,h-1), x.clip(0,w-1)], direction
+    if foreground is not None:
+        if foreground.shape != (h, w):
+            raise ValueError('Foreground confidence must match photo size')
+        valid &= foreground[y.clip(0,h-1), x.clip(0,w-1)] >= .94
+    # Sample subpixels instead of copying one photo pixel onto a dense run of splats.
+    xf, yf = xy_float.T
+    xf, yf = np.clip(xf, 0, w - 1), np.clip(yf, 0, h - 1)
+    x0, y0 = xf.astype(int), yf.astype(int)
+    x1, y1 = np.minimum(x0 + 1, w - 1), np.minimum(y0 + 1, h - 1)
+    dx, dy = (xf - x0)[:, None], (yf - y0)[:, None]
+    rgb = ((photo[y0, x0] * (1 - dx) + photo[y0, x1] * dx) * (1 - dy)
+           + (photo[y1, x0] * (1 - dx) + photo[y1, x1] * dx) * dy)
+    return valid, rgb, direction
 
 
-def preview(path, points, colors, angle=0, side=640):
+def preview(path, points, colors, angle=0, side=640, opacity=None):
     from math import sin, cos, radians
     theta = radians(angle)
     x, y, z = points.T
@@ -102,14 +117,14 @@ def preview(path, points, colors, angle=0, side=640):
     k=k[depth[k]>=z[y[k],x[k]]-.004]
     weight=np.zeros_like(z)
     frame=np.zeros((*z.shape,3))
-    np.add.at(weight,(y[k],x[k]),1.)
-    np.add.at(frame,(y[k],x[k]),colors[k])
+    samples = np.ones(len(k)) if opacity is None else opacity[k]
+    np.add.at(weight,(y[k],x[k]),samples)
+    np.add.at(frame,(y[k],x[k]),colors[k] * samples[:,None])
     sigma=side/650
     density=gaussian_filter(weight,sigma)
     rgb=gaussian_filter(frame,(sigma,sigma,0))/np.maximum(density[:,:,None],1e-9)
     alpha=np.clip(density[:,:,None]*8,0,1)
     crop=np.minimum((.97-np.arange(side)/side)[:,None],(.443-abs(np.arange(side)/side-.5))[None,:])
-    alpha*=np.clip((.905-np.arange(side)[:,None,None]/side)*8,0,1)
     alpha*=np.clip(crop[:,:,None]*7,0,1)
     Image.fromarray((rgb*alpha+[21,24,31]*(1-alpha)).clip(0,255).astype('u1')).save(path)
 
@@ -142,7 +157,7 @@ def ear_colors(points, colors, profiles):
         colors[area] = colors[area]*(1-w)+col*w
 
 
-def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1.):
+def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., texture_count=3, preview_turns=False):
     v, joints, basis, channels, cameras, errors, _ = fit
     poses = cameras if poses is None else poses
     center = np.array([0,1.55,0.04])
@@ -164,12 +179,27 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1.):
     hand = region[keep][corners[:,0]] > 0
     colors = np.zeros_like(points)
     total = np.zeros(len(points))
-    for i, (pose, photo) in enumerate(zip(poses[:3],photos[:3])):
+    anchor_rgb = anchor_visible = None
+    segmenter = os.environ.get("PERSONA_SEGMENTATION_MODEL")
+    hair_colors = np.zeros_like(points) if segmenter else None
+    hair_total = np.zeros(len(points)) if segmenter else None
+    hair_evidence = np.zeros(len(points)) if segmenter else None
+    # Match only central exposed facial surfaces, away from side silhouettes and clothing.
+    anchor_zone = ((np.abs(points[:,0]) < .047) & (points[:,1] > 1.54)
+                   & (points[:,1] < 1.67) & (points[:,2] > .070) & ~hand)
+    for i, (pose, photo) in enumerate(zip(poses[:texture_count],photos[:texture_count])):
         expression = channels[i] if i < len(channels) else channels[0]
         posed = vertices + np.einsum('i,ijk->jk',expression,basis[:,keep])
         offset = np.einsum('ijk,ij->ik',posed[corners],weights)
-        mask, rgb, direction = visible(offset,pose,photo,spacing)
-        score = (.18+.82*np.abs(normals @ direction)) * mask
+        foreground, hair = appearance.selfie_masks(photo, segmenter) if segmenter else (None, None)
+        mask, rgb, direction = visible(offset, pose, photo, spacing, foreground)
+        incidence = np.abs(normals @ direction)
+        score = (.12 + .88 * incidence**2) * mask
+        if i == 0:
+            anchor_rgb, anchor_visible = rgb, mask & (incidence > .55)
+        else:
+            rgb = appearance.match_exposure(anchor_rgb, rgb,
+                                            anchor_visible & mask & (incidence > .52) & anchor_zone)
         # Crossfade around the temples. Favour the frontal view in the eye
         # sockets even when eyelashes or eyelids partly obscure the surface.
         xx,yy,zz = points.T
@@ -178,21 +208,39 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1.):
         front *= np.clip((.082-np.abs(xx))/.020,0,1)
         front = np.maximum(front, np.clip((1.49-yy)/.055,0,1)*np.clip(zz/.040,0,1))
         front *= np.clip((1.701-yy)/.035,0,1)
-        profile = abs(direction[0])>.86
+        profile = abs(direction[0])>.86 or i >= 3
         if i == 0:
             score *= front
-            score[(zz>.09)&(abs(xx)<.062)&(yy>1.49)] = 1
+            central_face = (zz>.09) & (abs(xx)<.062) & (yy>1.49)
+            score[central_face] = np.maximum(score[central_face], mask[central_face] * .85)
         else:
             score *= 1-front
             if profile:
                 score *= np.clip((xx*np.sign(direction[0])+.01)/.02,0,1)
         score[hand] = 0
+        if hair is not None:
+            yx = np.rint(body.project(offset, pose)).astype(int)
+            x, y = yx.T
+            hair_confidence = hair[y.clip(0,hair.shape[0]-1), x.clip(0,hair.shape[1]-1)]
+            hair_weight = score * appearance.smoothstep(.62, .90, hair_confidence)
+            hair_colors += rgb * hair_weight[:,None]
+            hair_total += hair_weight
+            hair_evidence = np.maximum(hair_evidence, np.where(mask, hair_confidence, 0.))
         colors += rgb * score[:,None]
         total += score
     seen = total > .0001
     if seen.mean() < .1:
         raise ValueError('Insufficient visible surface')
     colors[seen] /= total[seen,None]
+    if hair_total is not None:
+        # Where a calibrated photograph clearly sees hair on the upper head,
+        # don't wash it out by blending in a different view's forehead pixels.
+        prefer_hair = appearance.smoothstep(.70, .93, hair_evidence)
+        prefer_hair *= appearance.smoothstep(1.668, 1.697, points[:,1])
+        measured = (hair_total > .0001) & seen
+        sharp = hair_colors[measured] / hair_total[measured,None]
+        weight = prefer_hair[measured,None] * .88
+        colors[measured] = colors[measured] * (1 - weight) + sharp * weight
     from scipy.spatial import cKDTree
     skin = seen & (points[:,1] > 1.62) & (points[:,2] > .095)
     colors[hand] = np.median(colors[skin if skin.any() else seen],axis=0) * (.65+.35*abs(normals[hand,2:3]))
@@ -204,9 +252,8 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1.):
         ear_colors(points-center, colors, profiles)
         register_ears(vertices, center, ear_retention)
         points = np.einsum('ijk,ij->ik',vertices[corners],weights)
-    fade = np.minimum(((vertices[:,1]-1.402)/.046).clip(0,1),
-                      ((.145-np.abs(vertices[:,0]))/.035).clip(0,1))
-    fade[region[keep] > 0] = 1
+    fade = appearance.bust_fade(vertices, region[keep] > 0)
+    colors = appearance.finish_bust(points, colors, hand)
     for name, color in [('mouth_sock',[57,22,25]), ('gums',[132,63,63]),
                         ('teeth',[219,207,188]), ('tongue',[186,83,96])]:
         colors[groups[name][keep][corners[:,0]]] = color
@@ -226,8 +273,14 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1.):
     out.mkdir(parents=True, exist_ok=True)
     write_pack(out/'persona.gnmpack',model,vertices-center,joints-center,tri,basis,keep,fade,region[keep])
     records.tofile(out/'persona.splat')
-    preview(out/'preview.png',points-center,records['rgba'][:,:3])
-    (out/'expressions.json').write_text(json.dumps(np.vstack((channels,controls.targets())).tolist(),allow_nan=False))
+    sample_opacity = np.einsum('ij,ij->i', fade[corners], weights) * (~hand)
+    preview(out/'preview.png',points-center,records['rgba'][:,:3],opacity=sample_opacity)
+    if preview_turns:
+        for label, angle in [('left', -32), ('right', 32)]:
+            preview(out/f'preview-{label}.png', points-center, records['rgba'][:,:3],
+                    angle=angle, opacity=sample_opacity)
+    (out/'expressions.json').write_text(json.dumps(
+        np.vstack((channels[:3], channels[texture_count:], controls.targets())).tolist(), allow_nan=False))
     return records
 
 
@@ -240,14 +293,14 @@ def read_photo(path):
         return np.asarray(image)
 
 
-def export_persona(images: list[Path], out: Path):
-    if not 3 <= len(images) <= 7:
-        raise ValueError('Expected three to seven capture images')
+def export_persona(images: list[Path], out: Path, *, texture_count=3, preview_turns=False):
+    if not 3 <= texture_count <= 5 or not texture_count <= len(images) <= texture_count + 4:
+        raise ValueError('Expected three neutral views, up to two extra texture views and up to four expressions')
     photos = [read_photo(path) for path in images]
     observations = body.detect(photos)
     model = body.load()
-    fit = body.fit(model, observations)
+    fit = body.fit(model, observations, neutral_count=texture_count)
     for error, landmarks in zip(fit[5], observations):
         if not np.isfinite(error) or error > np.ptp(landmarks[:,0])*.1:
             raise ValueError('Landmark fit failed quality check')
-    return build(model,fit,photos,out)
+    return build(model,fit,photos,out,texture_count=texture_count,preview_turns=preview_turns)

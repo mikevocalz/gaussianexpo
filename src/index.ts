@@ -13,3 +13,9 @@ export type {
 } from './specs/GaussianScene.nitro';
 export type { Camera } from './specs/NativeGaussianView.nitro';
 export { GnmRig } from './specs/GnmRig.nitro';
+export {
+  createExpressionController,
+  type ExpressionController,
+  type ExpressionProfile,
+  type ExpressionRig,
+} from './expression';

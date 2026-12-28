@@ -18,7 +18,10 @@ def refine(fit, observations, beard_depth=0.):
     a = np.vstack([p[:,:3] for p in poses[:3]])
     if np.linalg.cond(a) > 6:
         raise ValueError('Opposing turns required to constrain depth')
-    residual = np.hstack([o-body.project(rest,p) for o,p in zip(observations[:3],poses[:3])])
+    local = np.einsum('knji,nj->kni', basis[:,body.MAP['vertices'],:], body.MAP['weights'])
+    offsets = np.einsum('fk,kni->fni', channels[:3], local)
+    residual = np.hstack([o-body.project(rest+d,p)
+                          for o,p,d in zip(observations[:3],poses[:3],offsets)])
     weight = np.linalg.norm(a, axis=1).mean()
     step = np.linalg.solve(a.T@a + np.eye(3)*(.52*weight)**2, a.T@residual.T).T
     step *= np.minimum(1., .009/np.maximum(np.linalg.norm(step,axis=1,keepdims=True),1e-9))
@@ -33,8 +36,8 @@ def refine(fit, observations, beard_depth=0.):
         return q + kernel(q)@coefficients
     fitted = adjust(v)
     shape = adjust(rest)
-    measured = [float(np.sqrt(np.mean(np.sum((body.project(shape,p)-o)**2,axis=1))))
-                for o,p in zip(observations[:3],poses[:3])]
+    measured = [float(np.sqrt(np.mean(np.sum((body.project(shape+d,p)-o)**2,axis=1))))
+                for o,p,d in zip(observations[:3],poses[:3],offsets)]
     if beard_depth:
         fitted = beard_envelope(fitted, shape, beard_depth)
     return fitted, adjust(joints), basis, channels, poses, measured+list(errors[3:]), shape

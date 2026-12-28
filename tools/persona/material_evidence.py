@@ -142,6 +142,8 @@ def fuse_material_evidence(rgb_srgb, labels, confidence, *, anchor=0,
             # Withhold unresolved color when too few views agree.
             center = np.median(samples, axis=0)
             match = np.max(np.abs(samples - center), axis=1) <= .25
+            if match.any() and np.ptp(samples[match], axis=0).max() > .25:
+                match[:] = False
             valid[np.flatnonzero(valid)[~match]] = False
         if valid.sum() >= min_support:
             for channel in range(3):

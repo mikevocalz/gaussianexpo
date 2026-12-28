@@ -220,6 +220,13 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
         offset = np.einsum('ijk,ij->ik',posed[corners],weights)
         foreground, hair = appearance.selfie_masks(photo, segmenter) if segmenter else (None, None)
         mask, rgb, direction = visible(offset, pose, photo, spacing, foreground, exclusion_masks.get(i))
+        # The rigid eye islands are excluded from exterior sampling. Mask
+        # socket samples behind each globe along the orthographic view ray.
+        for _, pivot, radius in eyeballs:
+            relative = offset - pivot
+            along = relative @ direction
+            lateral2 = np.sum(relative**2,axis=1) - along**2
+            mask &= (lateral2 >= radius**2) | (along >= np.sqrt(np.maximum(0,radius**2-lateral2)))
         incidence = np.abs(normals @ direction)
         score = (.12 + .88 * incidence**2) * mask
         if i == 0:
@@ -289,7 +296,7 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
         support = hair[y.clip(0,hair.shape[0]-1),x.clip(0,hair.shape[1]-1)]
         rgb = appearance.match_exposure(anchor_rgb,rgb,anchor_zone & anchor_visible & mask)
         colors = appearance.scalp_transfer(colors,points,rgb,support,mask & ~hand)
-        colors = appearance.fill_scalp(points,colors,support,mask & ~hand)
+        colors = appearance.fill_scalp(points,colors,support,mask & ~hand,seen,rgb)
     colors = appearance.correct_outliers(points,colors,~hand & (points[:,1]>1.47))
     if profiles:
         ear_colors(points-center, colors, profiles)

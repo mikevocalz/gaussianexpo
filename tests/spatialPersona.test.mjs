@@ -46,3 +46,11 @@ test('neutral calibration, invalid input, and retry at same timestamp', () => {
   assert.ok(out.pose.every(v=>v===0));
   assert.throws(()=>createSpatialPersonaDriver(rig,[binding,binding]),RangeError);
 });
+
+test('partial gaze preserves the other eye in the incoming pose', () => {
+  const {driver,out} = setup();
+  const pose = Array(12).fill(0);
+  pose.splice(6,3,.125,-.25,.0625);
+  assert.ok(driver.frame({seconds:1, pose, gaze:{left:{yaw:.2,pitch:0}}}));
+  assert.deepEqual(out.pose.slice(6,9), pose.slice(6,9));
+});

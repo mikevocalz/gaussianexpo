@@ -50,15 +50,16 @@ def _required_visibility(case, glasses):
         return show, hide
     show = set(MOUTH[:2])
     if case in CLOSED:
-        return show, set(ORAL)
-    show.add("cavity")
+        return show, set(ORAL) | {"glasses"}
+    if case != "tongue_out":
+        show.add("cavity")
     if case == "smile":
         show.add("upper_teeth")
     if case == "wide_vowel":
         show.update(("upper_teeth", "lower_teeth"))
     if case in ("tongue_l", "tongue_out"):
         show.add("tongue")
-    return show, set()
+    return show, {"glasses"}
 
 
 def _load_mask(root, relative):
@@ -80,7 +81,7 @@ def compare_case(ref, actual, case, glasses):
     if ref.shape != actual.shape:
         raise ValueError("Reference/render grids must be identical")
     show, hide = _required_visibility(case, glasses)
-    features = (*EYES, "glasses") if case in EYE_CASES else MOUTH
+    features = (*EYES, "glasses") if case in EYE_CASES else (*MOUTH, "glasses")
     metrics = {}
     for name in features:
         r = ref == LABELS[name]
@@ -135,6 +136,7 @@ def evaluate(manifest, root):
     if not isinstance(frames, list) or len(frames) > len(required_cases()):
         raise ValueError("Invalid number of frames")
     results, references, seen, seen_paths = {}, {}, set(), set()
+    renders = {}
     expected = required_cases()
     for row in frames:
         if type(row["glasses"]) is not bool:
@@ -152,11 +154,19 @@ def evaluate(manifest, root):
         ref, render = (_load_mask(root, row[k]) for k in ("reference_mask", "render_mask"))
         if key[0] == "front" and key[1] in EYE_CASES:
             references[key] = ref
+            renders[key] = render
         label = f"{key[0]}/{key[1]}/{'glasses' if key[2] else 'bare'}"
         results[label] = compare_case(ref, render, key[1], key[2])
+        if any(m["failure"] == "invalid_reference_visibility" for m in results[label]["features"].values()):
+            raise ValueError(f"Invalid reference visibility for {label}")
     _validate_distinct_references(references)
+    motion_ok = True
+    try:
+        _validate_distinct_references(renders)
+    except ValueError:
+        motion_ok = False
     missing = [list(x) for x in sorted(expected - seen)]
-    return {"schema": 1, "pass": not missing and all(v["pass"] for v in results.values()),
+    return {"schema": 1, "gaze_motion": motion_ok, "pass": motion_ok and not missing and all(v["pass"] for v in results.values()),
             "cases": results, "missing": missing}
 
 

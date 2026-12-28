@@ -84,7 +84,7 @@ def align_crown(projected, foreground):
     return float(np.clip(top-np.percentile(projected[:,1],1),-.12*len(foreground),.12*len(foreground)))
 
 
-def fill_scalp(points, colors, confidence, mask):
+def fill_scalp(points, colors, confidence, mask, measured, crown_rgb):
     """Fill upper rear scalp gaps from the nearest confidently observed hair."""
     from scipy.spatial import cKDTree
     x,y,z=points.T
@@ -92,9 +92,9 @@ def fill_scalp(points, colors, confidence, mask):
     source = (confidence>.75) & mask & (y>1.635)
     if source.sum()<32:
         return colors
-    missing = (area>0) & ~source
+    missing = (area>0) & ~source & ~measured
     near = cKDTree(points[source]).query(points[missing],k=6)[1]
-    fill = colors[source][near].mean(axis=1)
+    fill = crown_rgb[source][near].mean(axis=1)
     out=colors.copy()
     out[missing]+=(fill-out[missing])*area[missing,None]
     return out

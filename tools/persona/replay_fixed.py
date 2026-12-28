@@ -50,7 +50,9 @@ def load(folder):
     colors = np.column_stack((r[:,24:27],np.ones(len(r)))).astype('f4')
     targets = json.loads((folder/'expressions.json').read_text())
     order = ['smile','blink','raised_brows','speech_open','speech_round','tongue_out','speech_closed','speech_l']
-    basis = read_basis(folder/'persona.gnmpack',np.array([targets[k] for k in order],'f4'))
+    # Exported lists append the eight controls after capture coefficients.
+    rows = targets[-len(order):] if isinstance(targets,list) else [targets[k] for k in order]
+    basis = read_basis(folder/'persona.gnmpack',np.array(rows,'f4'))
     with np.load(folder/'binding.npz',allow_pickle=False) as data:
         tri, weights, eyes = (data[k] for k in ('corners','weights','eye'))
     if (tri.shape != p.shape or weights.shape != p.shape or eyes.shape != (len(p),)

@@ -38,13 +38,13 @@ export function createBodyV4GazeWriter(jointNames: readonly string[]) {
     rotation[offset + 2] = z * multiplier;
   };
 
-  return (rotation: number[] | Float32Array, left?: EyeDirection, right?: EyeDirection) => {
+  return (rotation: number[] | Float32Array, left?: EyeDirection, right?: EyeDirection, preserveMissing = false) => {
     if (rotation.length !== length) throw new RangeError('Wrong GNM rotation buffer length');
     if ((left && (!Number.isFinite(left.yaw) || !Number.isFinite(left.pitch))) ||
         (right && (!Number.isFinite(right.yaw) || !Number.isFinite(right.pitch)))) {
       throw new RangeError('Gaze requires finite yaw and pitch');
     }
-    write(rotation, leftOffset, left);
-    write(rotation, rightOffset, right);
+    if (left || !preserveMissing) write(rotation, leftOffset, left);
+    if (right || !preserveMissing) write(rotation, rightOffset, right);
   };
 }

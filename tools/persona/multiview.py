@@ -62,15 +62,15 @@ def _fit(observations, threshold):
         weights = np.asarray([w for _, _, w in observations])
         score = (int(inlier.sum()), float(weights[inlier].sum()), -float(np.median(residual[inlier])))
         if best is None or score > best[0]:
-            best = score, inlier
+            best = score, inlier, point
     if best is None:
         return None
     point = _solve([o for o, keep in zip(observations, best[1]) if keep])
     if point is None:
-        return None
+        return best[2], best[0][0]
     count = sum(np.linalg.norm(_project(p, point) - uv) <= threshold for p, uv, _ in observations)
-    if count < max(2, (len(observations) + 1) // 2):
-        return None
+    if count < best[0][0]:
+        return best[2], best[0][0]
     return point, int(count)
 
 
@@ -82,6 +82,13 @@ def reconstruct(manifest):
         raise ValueError("views must map frame IDs to camera records")
     for name, view in views.items():
         camera = _vector(view["projection"], (3, 4))
+        # Canonicalize positive affine depth or right-handed pinhole K[R|t].
+        scale = np.max(np.abs(camera[2]))
+        if scale == 0:
+            raise ValueError("Missing camera depth")
+        camera = camera / scale
+        sign = np.linalg.slogdet(camera[:, :3])[0] if camera[2,:3].any() else np.sign(camera[2,3])
+        camera *= sign
         if np.linalg.matrix_rank(camera) != 3:
             raise ValueError(f"Invalid camera for {name}")
         if view["role"] == "fit":
@@ -102,6 +109,7 @@ def reconstruct(manifest):
     if not 0 < threshold <= 10 or not 0.8 <= coverage <= 1 or type(minimum) is not int or minimum < 3:
         raise ValueError("Invalid thresholds for inliers, held-out coverage, or support")
     cells = {(v, r): [0, []] for v in holdout for r in required}
+    invalid_depth = set()
     points = {}
     tracks = manifest["tracks"]
     if not isinstance(tracks, dict) or not 1 <= len(tracks) <= 20000:
@@ -133,13 +141,16 @@ def reconstruct(manifest):
                 error = np.linalg.norm(_project(p, point) - observations[v][0])
                 if np.isfinite(error):
                     cell[1].append(float(error))
+                else:
+                    invalid_depth.add((v,region))
     report = {}
     for (view, region), (expected, errors) in cells.items():
         ratio = len(errors) / expected if expected else 0
         p95 = float(np.quantile(errors, .95)) if errors else None
         report.setdefault(view, {})[region] = {
             "expected": expected, "evaluated": len(errors), "coverage": ratio, "p95_px": p95,
-            "pass": len(errors) >= minimum and ratio >= coverage and p95 is not None and p95 <= threshold,
+            "invalid_depth": (view,region) in invalid_depth,
+            "pass": (view,region) not in invalid_depth and len(errors) >= minimum and ratio >= coverage and p95 is not None and p95 <= threshold,
         }
     passed = all(v["pass"] for regions in report.values() for v in regions.values())
     return {"schema": 1, "geometry_gate_pass": passed, "points": points, "holdout": report}

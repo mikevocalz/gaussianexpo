@@ -40,6 +40,14 @@ jobs:
         run: cargo test --locked --release --workspace --all-features -- --include-ignored
         env:
           GNM_BODY_NPZ: ${{ github.workspace }}/.cache/gnm_body.npz
+      - name: Test persona reconstruction with verified public GNM Body v4
+        env:
+          GNM_BODY_NPZ: ${{ github.workspace }}/.cache/gnm_body.npz
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          python3 -m venv "$RUNNER_TEMP/persona-venv"
+          "$RUNNER_TEMP/persona-venv/bin/python" -m pip install numpy==2.3.5 scipy==1.17.0 Pillow==13.0.0
+          "$RUNNER_TEMP/persona-venv/bin/python" -m unittest discover -s tools/persona
       - name: Check that the C header is up to date
         run: npm run header && git diff --exit-code cpp/GaussianEngine
 
@@ -57,12 +65,9 @@ jobs:
       - name: Check that the generated bindings are up to date
         run: npm run specs && git add --all && git diff --cached --exit-code
       - run: npm run typecheck
-      - run: node --test tests/gaze.mjs
-      - name: Check offline eye rendering and texture masks
-        run: |
-          python3 -m venv "$RUNNER_TEMP/persona-venv"
-          "$RUNNER_TEMP/persona-venv/bin/python" -m pip install numpy==2.3.5 scipy==1.17.0 Pillow==13.0.0
-          "$RUNNER_TEMP/persona-venv/bin/python" -m unittest discover -s tools/persona
+      - run: node --test tests/gaze.mjs tests/expression.mjs tests/performance.mjs tests/spatialPersona.test.mjs
+      - name: Check Pixel Launcher recovery boundaries
+        run: bash scripts/test-android-launcher.sh
       - run: npm run build
       - run: npm ci && npm run typecheck
         working-directory: example

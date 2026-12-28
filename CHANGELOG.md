@@ -1,0 +1,7 @@
+# Changelog
+
+## Unreleased
+
+### Documentation
+
+- Audited the native GaussianExpo runtime and mapped the proposed single-portrait Avatar Bundle pipeline, optional MobileUNet driving, rig fallback and verification requirements in [the Phase 0 architecture report](docs/ARCHITECTURE.md). Runtime behavior and dependencies are unchanged.

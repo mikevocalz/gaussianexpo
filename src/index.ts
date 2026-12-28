@@ -13,3 +13,16 @@ export type {
 } from './specs/GaussianScene.nitro';
 export type { Camera } from './specs/NativeGaussianView.nitro';
 export { GnmRig } from './specs/GnmRig.nitro';
+
+import { GaussianScene as Scenes } from './specs/GaussianScene.nitro';
+import { GnmRig as Rigs } from './specs/GnmRig.nitro';
+import { ingestAvatarBundle, type BundleSource, type BundleTarget } from './avatarBundle';
+
+export type { AvatarManifest } from './avatarManifest';
+export type { BundleSource, BundleTarget } from './avatarBundle';
+export { parseAvatarManifest } from './avatarBundle';
+
+/** Load a verified directory or streamed bundle through the existing Nitro objects. */
+export function loadAvatarBundle(source: BundleSource, target: BundleTarget, deviceBudget?: number) {
+  return ingestAvatarBundle(source, target, Scenes, Rigs, deviceBudget);
+}

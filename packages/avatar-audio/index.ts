@@ -110,3 +110,40 @@ export function attachHeadphones(source: AudioNode, responses: readonly AudioBuf
     },
   };
 }
+
+/** A precomputed native coefficient track, sampled against the same clock as voice.start. */
+export function expressionTrack(
+  ctx: BaseAudioContext,
+  rig: { readonly expressionCount: number; setExpression(frame: ArrayBuffer): void },
+  frames: readonly ArrayBuffer[],
+  fps: number,
+  startsAt: number,
+) {
+  valid(fps, startsAt);
+  if (fps <= 0 || startsAt < 0 || !frames.length || rig.expressionCount !== 383 ||
+      frames.some(f => f.byteLength !== 1532 || !new Float32Array(f).every(Number.isFinite))) {
+    throw new RangeError('Expected finite GNM Body v4 frames and positive frame rate');
+  }
+  const neutral = new ArrayBuffer(1532);
+  let last = -1;
+  let active = true;
+  function stop() {
+    if (!active) return;
+    active = false;
+    rig.setExpression(neutral);
+  }
+  function tick() {
+    if (!active) return false;
+    const index = Math.floor((ctx.currentTime - startsAt) * fps);
+    if (index >= frames.length) {
+      stop();
+      return false;
+    }
+    if (index >= 0 && index !== last) {
+      rig.setExpression(frames[index]);
+      last = index;
+    }
+    return true;
+  }
+  return { tick, stop };
+}

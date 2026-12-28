@@ -7,6 +7,6 @@
   "peerDependencies": { "react-native-audio-api": "1.0.3" },
   "devDependencies": { "typescript": "5.9.3" },
   "scripts": {
-    "test": "tsc --noEmit --strict --skipLibCheck --module esnext --moduleResolution bundler --target es2022 index.ts && node --test test.mjs"
+    "test": "tsc --noEmit --strict --skipLibCheck --module esnext --moduleResolution bundler --target es2022 index.ts kemar.ts && node --test test.mjs"
   }
 }

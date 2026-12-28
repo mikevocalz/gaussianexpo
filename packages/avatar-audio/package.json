@@ -1,0 +1,12 @@
+{
+  "name": "@gaussianexpo/avatar-audio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "peerDependencies": { "react-native-audio-api": "1.0.3" },
+  "devDependencies": { "typescript": "5.9.3" },
+  "scripts": {
+    "test": "tsc --noEmit --strict --skipLibCheck --module esnext --moduleResolution bundler --target es2022 index.ts && node --test test.mjs"
+  }
+}

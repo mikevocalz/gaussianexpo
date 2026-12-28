@@ -12,6 +12,11 @@ model=.cache/gnm_body.npz
 verify() { echo "$sha256  $model" | shasum -a 256 -c - >/dev/null 2>&1; }
 
 mkdir -p .cache example/assets
+# Offline CI branches must use the existing verified model cache.
+if [[ "${GITHUB_HEAD_REF:-}" == offline/* ]] && ! verify; then
+  echo "Offline build requires a verified $model cache" >&2
+  exit 1
+fi
 verify || curl --fail --location --silent --show-error --output "$model" "$url"
 verify || { echo "$model does not match its checksum" >&2 && exit 1; }
 

@@ -111,6 +111,11 @@ def visible(points, pose, photo, spacing, foreground=None, exclusion=None):
     return valid, rgb, direction
 
 
+def turn_texture_weight(front, frontal_valid):
+    """Prefer the front only where it actually supplies a usable sample."""
+    return 1. - np.where(frontal_valid, front, 0.)
+
+
 def preview(path, points, colors, angle=0, side=640, opacity=None, depth_tolerance=.004, *, show_glow=True):
     from math import sin, cos, radians
     theta = radians(angle)
@@ -218,6 +223,7 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
         incidence = np.abs(normals @ direction)
         score = (.12 + .88 * incidence**2) * mask
         if i == 0:
+            frontal_valid = mask
             anchor_rgb, anchor_visible = rgb, mask & (incidence > .55)
         else:
             rgb = appearance.match_exposure(anchor_rgb, rgb,
@@ -236,7 +242,7 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
             central_face = (zz>.09) & (abs(xx)<.062) & (yy>1.49)
             score[central_face] = np.maximum(score[central_face], mask[central_face] * .85)
         else:
-            score *= 1-front
+            score *= turn_texture_weight(front, frontal_valid)
             if profile:
                 score *= np.clip((xx*np.sign(direction[0])+.01)/.02,0,1)
         score[hand] = 0
@@ -321,32 +327,61 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
     return records
 
 
-def read_photo(path):
+def resize_texture_exclusion(mask, source_size, output_size):
+    """Mark every resized texel that can incorporate an excluded source pixel."""
+    if mask.shape[::-1] == source_size == output_size:
+        return mask
+
+    def cover_axis(values, source, output, axis):
+        values = np.moveaxis(values, axis, -1)
+        width = values.shape[-1]
+        centers = (np.arange(output) + .5) * width / output
+        # Pillow bicubic has radius two, widened in source space when shrinking.
+        # With no RGB resampling on this axis, only the original pixel cell matters.
+        radius = (2 * max(source / output, 1) if source != output else .5) * width / source
+        # Round outwards so a mask cell overlapping this footprint is never lost.
+        lo = np.clip(np.floor(centers - radius).astype(int), 0, width)
+        hi = np.clip(np.ceil(centers + radius).astype(int), 0, width)
+        count = np.zeros((*values.shape[:-1], width + 1), dtype=np.uint32)
+        np.cumsum(values, axis=-1, dtype=np.uint32, out=count[..., 1:])
+        return np.moveaxis(count[..., hi] != count[..., lo], -1, axis)
+
+    columns = cover_axis(mask, source_size[0], output_size[0], 1)
+    return cover_axis(columns, source_size[1], output_size[1], 0)
+
+
+def read_photo(path, exclusion_path=None):
     with Image.open(path) as image:
         if image.width * image.height > 16000000:
             raise ValueError('Image too large')
         image = ImageOps.exif_transpose(image).convert('RGB')
-        image.thumbnail((1600,1600))
-        return np.asarray(image)
+        source_size = image.size
+        # Use a single known kernel for masked photos. Pillow's optional integer
+        # pre-reduction otherwise widens the source footprint beyond that kernel.
+        image.thumbnail((1600,1600), Image.Resampling.BICUBIC,
+                        reducing_gap=None if exclusion_path is not None else 2.0)
+        photo = np.asarray(image)
+    if exclusion_path is None:
+        return photo, None
+    with Image.open(exclusion_path) as mask:
+        if mask.width * mask.height > 16000000:
+            raise ValueError('Texture exclusion mask too large')
+        mask = ImageOps.exif_transpose(mask).convert('L')
+        if abs(mask.width/mask.height - source_size[0]/source_size[1]) > .003:
+            raise ValueError('Texture exclusion mask aspect ratio must match the source')
+        exclusion = resize_texture_exclusion(np.asarray(mask) > 0, source_size, image.size)
+    return photo, exclusion
 
 
 def export_persona(images: list[Path], out: Path, *, texture_count=3, preview_turns=False, exclusion_paths=None):
     if not 3 <= texture_count <= 5 or not texture_count <= len(images) <= texture_count + 4:
         raise ValueError('Expected three neutral views, up to two extra texture views and up to four expressions')
-    photos = [read_photo(path) for path in images]
-    exclusions = {}
-    for slot, path in (exclusion_paths or {}).items():
-        if not isinstance(slot, int) or not 0 <= slot < texture_count:
-            raise ValueError('Texture exclusion slot outside active texture frames')
-        with Image.open(path) as mask:
-            if mask.width * mask.height > 16000000:
-                raise ValueError('Texture exclusion mask too large')
-            mask = ImageOps.exif_transpose(mask).convert('L')
-            h, w = photos[slot].shape[:2]
-            if abs(mask.width/mask.height - w/h) > .003:
-                raise ValueError('Texture exclusion mask aspect ratio must match the source')
-            mask = mask.resize((w,h), Image.Resampling.BILINEAR)
-            exclusions[slot] = np.asarray(mask) > 0
+    exclusion_paths = exclusion_paths or {}
+    if any(not isinstance(slot, int) or not 0 <= slot < texture_count for slot in exclusion_paths):
+        raise ValueError('Texture exclusion slot outside active texture frames')
+    inputs = [read_photo(path, exclusion_paths.get(i)) for i, path in enumerate(images)]
+    photos = [photo for photo, _ in inputs]
+    exclusions = {i: mask for i, (_, mask) in enumerate(inputs) if mask is not None}
     observations = body.detect(photos)
     model = body.load()
     fit = body.fit(model, observations, neutral_count=texture_count)

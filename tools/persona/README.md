@@ -54,8 +54,10 @@ Prefer a bare-face texture reference. For glasses or glare in one source image,
 provide a matching PNG with white over the rim/reflection to exclude and black
 elsewhere. For example, pass `--texture-exclusion 1=/private/rim-mask.png` to
 `fit_capture_video.py` to exclude those pixels from the second texture frame.
-Each image requiring exclusion needs its own mask. A mask protects texture
-sampling; it cannot reconstruct unseen skin, correct occluded landmarks, or
+Each image requiring exclusion needs its own mask aligned to the full, oriented
+image. The exporter also excludes pixels that the resize kernel mixes with the
+masked area. A clear turn can supply texture where the front is excluded. A mask
+protects texture sampling; it cannot reconstruct unseen skin, correct occluded landmarks, or
 generate a separately tracked 3D accessory. A second clear view is still useful.
 
 The eye tests render synthetic gaze, lid and rim occlusion into CPU preview pixels,

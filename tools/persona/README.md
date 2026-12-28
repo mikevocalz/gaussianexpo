@@ -126,3 +126,34 @@ around the eye pivots. This does not reconstruct physical eyewear. The preview
 uses the current observed silhouette and a small camera offset over fitted
 depth. It cannot demonstrate independent head rotation, speech inference or
 native device rendering. Missing detections hold the previous frame.
+
+### Registered multiview review
+
+Use registered_fit.track_geometry with corresponding neutral landmarks in metres,
+per-view pixel observations in the 68-point map order, and separate held-out
+observations. Inspect geometry_gate_pass before accepting a fit. The adjustment
+helper is for review and does not authorize a failed fit for release. Use
+registered_fit.calibrate and fuse on already registered V × N × 3 RGB samples
+in 0–255 units, integer Material labels and V × N confidence. Supply reviewed
+per-view RGB gains explicitly when automatic calibration fails. Invalid pixels
+are returned as NaN with a false validity mask. Keep internal surfaces separate.
+The face_detail_gate module requires independent annotated validation data.
+
+### Fixed appearance replay
+
+For a locally prepared bound bundle, use the following from tools/persona with
+NumPy, Pillow and a C++ compiler. Only load a library you built locally.
+
+```sh
+c++ -O3 -shared -fPIC fixed_compositor.cpp -o fixed.so
+python replay_fixed.py /path/to/bundle review.png --library ./fixed.so --frame 0 --yaw 35
+```
+
+This offline CPU diagnostic reads persona.splat, a GNMP v1 persona.gnmpack,
+expressions.json, timeline.json and binding.npz. Each splat uses three unsigned
+mesh indices (corners), three barycentric weights (weights) and a boolean eye
+flag (eye). Timeline entries contain yaw in radians, eight preset amounts in the
+order in replay_fixed.load and horizontal gaze in radians. The preview uses a
+constant screen-space kernel, estimated eye pivots and a composited bust fade.
+The plain capture CLI does not generate these extra bindings. Keep the entire
+bundle private. A neutral splat alone has no animation.

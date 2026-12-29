@@ -35,3 +35,4 @@ export function loadAvatarBundle(source: BundleSource, target: BundleTarget, dev
   return ingestAvatarBundle(source, target, Scenes, Rigs, deviceBudget);
 }
 export { createSpatialPersonaDriver, type AvatarBinding, type SpatialFrame } from './spatialPersona';
+export { loadHeadAvatar, type HeadBundleInput } from './AvatarStudio';

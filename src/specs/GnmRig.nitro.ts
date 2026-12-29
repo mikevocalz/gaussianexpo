@@ -3,7 +3,7 @@ import { Android, Apple, type HybridObject } from 'react-native-nitro-modules';
 export * from '#nitro/GnmRig';
 
 /**
- * A GNM Body v4 model and the parameters that drive it.
+ * A GNM Body v4 or baked Head v4 model and the parameters that drive it.
  *
  * Every setter copies its input, so an app can reuse one buffer for each frame. Buffers hold
  * 32-bit floats and must have exactly the length that the matching count asks for.

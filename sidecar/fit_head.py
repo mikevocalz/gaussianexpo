@@ -57,12 +57,12 @@ def run(folder, paths, out):
     images = [
         np.asarray(ImageOps.exif_transpose(Image.open(p)).convert("RGB")) for p in paths
     ]
-    if len(images) < 2 or len({im.shape for im in images}) != 1:
-        raise ValueError("Provide at least two aligned-size portraits of one person")
+    if not images or len({im.shape for im in images}) != 1:
+        raise ValueError("Provide one or more aligned-size portraits of one person")
     head = gnm_numpy.GNM.from_custom_file(folder / "gnm_head.npz")
     gnm_loader.register_fitter_vertex_groups(head)
     builder = collection_builder.CollectionBuilder.from_scenario(
-        scenario.Scenario.SINGLE_PERSON_IMAGES,
+        scenario.Scenario.SINGLE_PERSON_IMAGE if len(images) == 1 else scenario.Scenario.SINGLE_PERSON_IMAGES,
         gnm_np=head,
         image_processor=image_io.ImageProcessor.from_images(images),
     )
@@ -105,7 +105,7 @@ def run(folder, paths, out):
         return forward.landmark_fitting_forward(parameters, collection, gnm_jnp=jhead)
 
     fitter = first_order_fitter.FirstOrderFitter(
-        stages=presets.same_person_preset(),
+        stages=presets.single_image_preset() if len(images) == 1 else presets.same_person_preset(),
         forward_fn=evaluate,
         losses=face_losses.build_face_loss(gnm_np=head),
         verbose=True,

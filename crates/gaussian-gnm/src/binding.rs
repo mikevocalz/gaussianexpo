@@ -136,6 +136,53 @@ impl SurfaceBinding {
         Ok(binding)
     }
 
+    /// Binds anatomical surfaces by triangle ID, falling back to nearest for unlabelled splats.
+    ///
+    /// Entries are in decoded splat order. Verify asset digests and topology before calling.
+    /// This only changes rest-pose binding. Placement and animation use the ordinary anchors.
+    ///
+    /// # Errors
+    /// Returns an error for mismatched lengths, invalid alignment, missing or collapsed faces.
+    pub fn with_surface_map(
+        cloud: &GaussianCloud,
+        model: &GnmModel,
+        vertices: &[Vec3],
+        alignment: Alignment,
+        faces: &[Option<u32>],
+    ) -> Result<Self, BindError> {
+        if vertices.len() != model.vertex_count() || faces.len() != cloud.len() {
+            return Err(BindError::NoSurface);
+        }
+        let mut binding = Self::new(cloud, model, vertices, alignment)?;
+        let rotation =
+            Quat::from_vec4(gaussian_core::glam::Vec4::from(alignment.rotation).normalize_or_zero());
+        binding.max_distance = 0.0;
+        for (i, (face, splat)) in faces.iter().zip(cloud.splats()).enumerate() {
+            let position = rotation * (Vec3::from(splat.position) * alignment.scale) + alignment.translation;
+            let id = face.unwrap_or(binding.anchors[i].triangle);
+            let indices = *model.triangles.get(id as usize).ok_or(BindError::NoSurface)?;
+            let triangle = corners(vertices, indices);
+            let barycentric = closest_barycentric(triangle, position);
+            let delta = position - surface_point(triangle, barycentric);
+            binding.max_distance = binding.max_distance.max(delta.length());
+            if face.is_some() {
+                let (frame, size) = triangle_frame(triangle).ok_or(BindError::NoSurface)?;
+                binding.anchors[i] = Anchor {
+                    triangle: id,
+                    barycentric,
+                    offset: frame.inverse() * delta / size,
+                    rotation: frame.inverse() * rotation * Quat::from_array(splat.rotation),
+                    scale: alignment.scale / size,
+                };
+                let [v, w] = barycentric;
+                let [a, b, c] = indices.map(|j| j as usize);
+                binding.fade[i] = model.fade[a] * (1.0 - v - w) + model.fade[b] * v + model.fade[c] * w;
+                binding.regions[i] = model.regions[a];
+            }
+        }
+        Ok(binding)
+    }
+
     /// Opacity factor of each splat, from the model's cropped edges.
     #[must_use]
     pub fn fade(&self) -> &[f32] {
@@ -386,6 +433,31 @@ mod tests {
                 assert_placed(placement.unwrap(), position, turn * Quat::from_array(splat.rotation), scale);
             }
         }
+    }
+
+    #[test]
+    fn touching_parts_follow_only_their_assigned_triangles() {
+        let (model, cloud) = (model(), cloud());
+        let mut rest = model.template.clone();
+        rest[3] = rest[0];
+        let bind = |ids: &[Option<u32>]| {
+            SurfaceBinding::with_surface_map(&cloud, &model, &rest, Alignment::default(), ids)
+        };
+        assert!(bind(&[]).is_err());
+        assert!(bind(&[Some(99); 40]).is_err());
+        assert!(bind(&[Some(2); 40]).is_err());
+        let first = bind(&[Some(0); 40]).unwrap();
+        let second = bind(&[Some(1); 40]).unwrap();
+        let automatic = bind(&[None; 40]).unwrap();
+        let old = SurfaceBinding::new(&cloud, &model, &rest, Alignment::default()).unwrap();
+        let mut moved = rest.clone();
+        moved[3].z += 0.5;
+        let positions = |binding: &SurfaceBinding, pose: &[Vec3]| {
+            binding.placements(&model, pose).map(|p| p.unwrap().position).collect::<Vec<_>>()
+        };
+        assert_eq!(positions(&automatic, &moved), positions(&old, &moved));
+        assert_eq!(positions(&first, &rest), positions(&first, &moved));
+        assert_ne!(positions(&second, &rest), positions(&second, &moved));
     }
 
     #[test]

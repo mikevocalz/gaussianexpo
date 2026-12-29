@@ -57,6 +57,7 @@ jobs:
       - name: Check that the generated bindings are up to date
         run: npm run specs && git add --all && git diff --cached --exit-code
       - run: npm run typecheck
+      - run: node --test tests/expression.mjs
       - run: npm run build
       - run: npm ci --ignore-scripts && npm test
         working-directory: packages/avatar-audio

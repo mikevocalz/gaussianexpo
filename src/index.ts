@@ -14,6 +14,12 @@ export type {
 export type { Camera } from './specs/NativeGaussianView.nitro';
 export { GnmRig } from './specs/GnmRig.nitro';
 export { createPersonaDriver, type ExpressionTimeline } from './performance';
+export {
+  createExpressionController,
+  type ExpressionController,
+  type ExpressionProfile,
+  type ExpressionRig,
+} from './expression';
 
 import { GaussianScene as Scenes } from './specs/GaussianScene.nitro';
 import { GnmRig as Rigs } from './specs/GnmRig.nitro';

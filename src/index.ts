@@ -12,7 +12,15 @@ export type {
   Vector3,
 } from './specs/GaussianScene.nitro';
 export type { Camera } from './specs/NativeGaussianView.nitro';
+export { createBodyV4GazeWriter, type EyeDirection } from './gaze';
 export { GnmRig } from './specs/GnmRig.nitro';
+export { createPersonaDriver, type ExpressionTimeline } from './performance';
+export {
+  createExpressionController,
+  type ExpressionController,
+  type ExpressionProfile,
+  type ExpressionRig,
+} from './expression';
 
 import { GaussianScene as Scenes } from './specs/GaussianScene.nitro';
 import { GnmRig as Rigs } from './specs/GnmRig.nitro';
@@ -26,3 +34,4 @@ export { parseAvatarManifest } from './avatarBundle';
 export function loadAvatarBundle(source: BundleSource, target: BundleTarget, deviceBudget?: number) {
   return ingestAvatarBundle(source, target, Scenes, Rigs, deviceBudget);
 }
+export { createSpatialPersonaDriver, type AvatarBinding, type SpatialFrame } from './spatialPersona';

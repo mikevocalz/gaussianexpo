@@ -78,6 +78,8 @@ This is an illustrative component flow; define the byte-loading and state layer 
 | [Installation and platform setup](docs/installation.md) | Toolchains, native builds, Expo development builds, Android and iOS setup |
 | [Usage guide](docs/usage.md) | Load assets, bind a rig, render, pose and animate a persona |
 | [Asset pipeline](docs/asset-pipeline.md) | Supported formats, GNM download, packing and alignment |
+| [Android XR study](docs/ANDROID_XR_STUDY.md) | Evidence, authorization, adapter assertions and explicit non-copied material |
+| [Platform matrix](docs/PLATFORM_MATRIX.md) | Current Android/iOS support versus planned Android XR capability |
 | [API reference](docs/api-reference.md) | Public TypeScript API, parameter lengths, camera and callbacks |
 | [Troubleshooting](docs/troubleshooting.md) | Build, linking, asset, rendering and runtime issues |
 | [Example app](example/README.md) | Example-specific commands and project layout |
@@ -89,6 +91,7 @@ This is an illustrative component flow; define the byte-loading and state layer 
 | [gaussian-core](crates/gaussian-core) | Splat representation, coordinate transforms, camera and depth sorting |
 | [gaussian-io](crates/gaussian-io) | Validated PLY, SPZ and .splat decoding |
 | [gaussian-gnm](crates/gaussian-gnm) | GNM Body v4 evaluation, cropping, packing and surface binding |
+| [gaussian-xr](crates/gaussian-xr) | Android XR channel adaptation, validity policy, backend selection and projection boundary |
 | [gaussian-render](crates/gaussian-render) | wgpu renderer and Metal/Vulkan surfaces |
 | [gaussian-engine](crates/gaussian-engine) | Scene/rig/view lifecycle and generated C ABI |
 
@@ -111,8 +114,8 @@ The CI workflow additionally builds the example for Android and iOS, launches it
 ## Current limitations
 
 - Renders existing splat assets; it does not reconstruct a person from photographs.
-- Face/hand tracking and speech-to-expression are app responsibilities. Supply GNM parameters.
-- One flat camera view is implemented; stereo/headset rendering is not.
+- Face/hand tracking and speech-to-expression are app responsibilities. `gaussian-xr` now provides host-tested Android XR adaptation and validity policy, but no live tracker or headset runtime integration.
+- One flat camera view is implemented; stereo/headset rendering and an OpenXR/Vulkan session backend are not.
 - KSplat, SOG and SuperSplat's compressed PLY are not supported.
 - Physical-device performance and memory benchmarks are not yet published.
 - Nitro v1 is a pinned prerelease. The Android example currently applies a Folly CMake-flags config plugin; see [installation](docs/installation.md#android-folly-workaround).
@@ -120,3 +123,19 @@ The CI workflow additionally builds the example for Android and iOS, launches it
 ## License
 
 GaussianExpo source is [MIT](LICENSE). GNM and its model weights are Google's work under [Apache-2.0](https://github.com/google/GNM/blob/main/LICENSE); they are downloaded separately and are not included in this repository.
+
+## Create and review a Body v4 persona
+
+Build the example with its sample assets, configure the [private receiver](tools/persona/README.md) and set EXPO_PUBLIC_PERSONA_ORIGIN to its trusted HTTPS origin before starting Metro. Leave it unset to run the bundled mannequin. Connect with your receiver key, choose Create from photos and select JPEGs from Files. Check the review image before saving. Only saved captures can be opened in 3D. Disconnect clears the credential and selection in memory.
+
+The example cycles between fitted expressions and six OpenXR-derived targets, including a blink, a smile, speech poses and tongue extension. The head, eyes and finger movements are scripted. Template hands are hidden by default. A host can supply live tracking or a calibrated audio timeline.
+
+```ts
+import { createPersonaDriver } from 'gaussianexpo';
+
+const driver = createPersonaDriver(rig, timeline);
+driver.frame(seconds, trackedExpressionOrUndefined, jointAxisAngles);
+driver.reset(); // on seek or disconnect
+```
+
+Supply monotonic seconds, 383 finite expression weights and three bone-aligned axis-angle radians per joint in rig order. A tracking vector overrides the audio timeline. Without either input the previous expression persists. The driver does not acquire headset data or infer speech. Run tests with Node 24 using `node --test tests/performance.mjs example/src/capture/transfer.test.mjs`.

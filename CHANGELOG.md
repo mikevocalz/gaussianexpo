@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- Added [Avatar Bundle v1](docs/AVATAR_BUNDLE.md), generated TypeScript and serde types, verified ingestion over Nitro, and a synthetic offscreen parity fixture.
 - Added reusable XR projection output with optional full GNM expression detail and audio-clocked Nitro playback.
 - Added optional Software Mansion spatial voice routing and horizontal headphone convolution. See [setup and limits](docs/SPATIAL_VOICE.md).
 - Add optional triangle-specific GNM surface binding and CPU surface detail extraction. See [surface notes](docs/SURFACE.md).
+
+### Documentation
+
+- Audited the native GaussianExpo runtime and mapped the proposed single-portrait Avatar Bundle pipeline, optional MobileUNet driving, rig fallback and verification requirements in [the Phase 0 architecture report](docs/ARCHITECTURE.md). Runtime behavior and dependencies are unchanged.

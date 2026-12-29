@@ -17,7 +17,7 @@ Provide the key to your own device privately. Bind a trusted HTTPS gateway to th
 
 Select a neutral front and two opposite 25–35 degree views with both eyes visible. Optional inputs include both smiles, raised brows and closed eyes. Use even light and one face per JPEG under 16 megapixels. Full profiles may fail detection. Review manually for pose coverage and blurring. Automatic capture, video import and hand scanning are outstanding.
 
-The exporter fits face identity directly to Body v4 with a sparse landmark correspondence, projects three photo textures and packages a bust with independently hideable template hands. Head and OpenXR Head supply the expression conversion only. Occluded texture is estimated. Eyes use separately sampled sclera, iris and pupil geometry on the v4 eye triangles. Eyelids remain part of the existing facial expression mesh. Hair and beard have no separate geometry.
+The exporter fits face identity directly to Body v4 with a sparse landmark correspondence, projects three photo textures and packages a bust with independently hideable template hands. Head and OpenXR Head supply the expression conversion only. Occluded texture is estimated. Eyes use separately sampled sclera, iris and pupil geometry on the v4 eye triangles. Eyelids remain part of the existing facial expression mesh. The oral pass samples template lip, mouth-sock, dentition and tongue geometry independently. Hair and beard have no separate geometry.
 
 For offline calibration, build accepts optional profiles as tuples of model X sign, RGB image, top and bottom ear pixels, rear edge X, ear width and horizontal lobe drift. Set ear_retention between zero and one to reduce protrusion. This requires manual measurements from full profiles and is separate from the phone workflow.
 
@@ -40,6 +40,7 @@ python -m unittest test_appearance test_persona_host test_ears
 ```
 
 To verify the presentation without a capture or model weights, run `python -m unittest discover -s tools/persona -p 'test_presentation.py' -v` from the repository root. Regenerate the shared app backplate with `python tools/persona/presentation.py example/assets/persona-bust-halo.png`.
+
 ### Eye motion and glasses
 
 `createBodyV4GazeWriter(rig.jointNames)` writes independent left/right yaw and pitch
@@ -53,8 +54,10 @@ Prefer a bare-face texture reference. For glasses or glare in one source image,
 provide a matching PNG with white over the rim/reflection to exclude and black
 elsewhere. For example, pass `--texture-exclusion 1=/private/rim-mask.png` to
 `fit_capture_video.py` to exclude those pixels from the second texture frame.
-Each image requiring exclusion needs its own mask. A mask protects texture
-sampling; it cannot reconstruct unseen skin, correct occluded landmarks, or
+Each image requiring exclusion needs its own mask aligned to the full, oriented
+image. The exporter also excludes pixels that the resize kernel mixes with the
+masked area. A clear turn can supply texture where the front is excluded. A mask
+protects texture sampling; it cannot reconstruct unseen skin, correct occluded landmarks, or
 generate a separately tracked 3D accessory. A second clear view is still useful.
 
 The eye tests render synthetic gaze, lid and rim occlusion into CPU preview pixels,
@@ -65,3 +68,27 @@ without-glasses comparison on native hardware before calling this qualified.
 GNM_BODY_NPZ=/path/to/gnm_body.npz python -m unittest discover -s tools/persona
 node --test tests/gaze.mjs
 ```
+
+## Mouth geometry and template checks
+
+The exporter uses smaller, denser oral splats and interpolated lip materials
+on the baked Body v4 mesh. Upper teeth remain head-fixed; lower teeth follow
+the jaw expression; tongue-up and tongue-out are separate input channels.
+The closed speech preset uses the neutral coefficients. The receiver also
+ships open, rounded, raised tongue-tip (L), and tongue-out targets. These are
+discrete geometry presets, not automatic speech animation.
+
+With the same three model files as the exporter, run:
+
+```sh
+python -m unittest discover -s . -p 'test_mouth.py' -v
+python render_mouth_qa.py "$HOME/private-mouth-template-check"
+```
+
+The second command draws five poses at three angles into unfiltered grayscale
+material-ID PNGs (upper/lower lip 7/8, upper/lower teeth 9/10, tongue 11,
+mouth cavity 12), alongside color-coded reference images and a front-view
+report. Skin, gums and unscored background use ID 0. The CPU reference uses
+the real model's mesh and depth, not the native splat renderer. Passing the
+template tests does not guarantee the same lip seal for a personalized fit,
+native transparency/depth ordering, or device speech tracking.

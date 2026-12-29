@@ -1,0 +1,22 @@
+# CPU reference environment. Install Google's pinned source separately via PYTHONPATH.
+ai-edge-litert==2.5.0
+jax==0.12.2
+chex==0.1.92
+optax==0.2.9
+numpy==2.3.5
+scipy==1.17.0
+opencv-python-headless==5.1.0.95
+protobuf==7.37.1
+etils==1.15.0
+Pillow
+absl-py
+immutabledict
+importlib_resources
+jaxtyping
+opt-einsum
+typeguard==2.13.3
+trimesh
+rtree
+tqdm
+mediapy
+einops

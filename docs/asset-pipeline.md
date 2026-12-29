@@ -47,6 +47,26 @@ Baking identity reduces the example pack from roughly 54 MB to roughly 13.5 MB. 
 
 Read parameter counts and joint names from the loaded rig. Do not assume a different model pack has the same coefficient layout.
 
+## Generate an OpenXR-to-GNM projection matrix
+
+`gaussian-xr` accepts a row-major 68 × expression-length projection matrix. For GNM Head v4, generate the pinned matrix from Google's public Apache-2.0 HEAD and OPENXR_HEAD models:
+
+~~~sh
+mkdir -p .cache
+curl --fail --location --output .cache/gnm_head.npz \
+  https://huggingface.co/google/gnm-v4/resolve/main/v4_0/gnm_head.npz
+curl --fail --location --output .cache/gnm_openxr_head.npz \
+  https://huggingface.co/google/gnm-v4/resolve/main/v4_0/gnm_openxr_head.npz
+python3 scripts/generate-openxr-projection.py \
+  --head .cache/gnm_head.npz \
+  --openxr-head .cache/gnm_openxr_head.npz \
+  --output .cache/openxr_to_gnm_head_v4.f32le
+~~~
+
+The script requires NumPy, verifies both input SHA-256 checksums, and refuses to write a matrix unless the generated 68 × 383 little-endian float32 output has SHA-256 `9c8c2c8e3b1713c6eae68fbdeaffc841a9de7f4cd382dc45a747e2334768e58a`. It also writes provenance metadata next to the matrix. The matrix is a generated local asset; it is not currently committed or packed into `.gnmpack`.
+
+This is a GNM Head conversion artifact. GNM Body v4 exposes the same 383 expression names, but this repository has not yet validated numerical or visual equivalence when reusing the matrix for Body rigs. Treat Body use as experimental until that gate exists.
+
 ## Licensing
 
 GNM is Google's model and is separately licensed under Apache-2.0. GaussianExpo's MIT license does not grant rights to redistribute GNM weights. Review Google's [GNM repository and license](https://github.com/google/GNM) before distributing model assets or derived packs.

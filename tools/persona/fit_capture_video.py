@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from export_persona import export_persona
 
 
-def fit_capture(video, out, times, texture_times=()):
+def fit_capture(video, out, times, texture_times=(), exclusions=None):
     if not 3 <= len(times) <= 7 or len(texture_times) > 2:
         raise ValueError('Choose 3–7 capture frames and up to two extra texture views')
     times = [*times[:3], *texture_times, *times[3:]]
@@ -27,7 +27,10 @@ def fit_capture(video, out, times, texture_times=()):
             if not frame.is_file():
                 raise ValueError(f'No frame at the timestamp for slot {slot + 1}')
             images.append(frame)
-        export_persona(images, Path(out), texture_count=3 + len(texture_times), preview_turns=True)
+        options = {'texture_count': 3 + len(texture_times), 'preview_turns': True}
+        if exclusions:
+            options['exclusion_paths'] = exclusions
+        export_persona(images, Path(out), **options)
 
 
 if __name__ == '__main__':
@@ -38,5 +41,13 @@ if __name__ == '__main__':
                         help='Neutral front, opposing turns, then optional expressions, in role order')
     parser.add_argument('--texture-seconds', nargs='+', type=float, default=[],
                         help='Up to two farther neutral side views for hairline and ear color only')
+    parser.add_argument('--texture-exclusion', action='append', default=[], metavar='SLOT=MASK.PNG',
+                        help='Mask glasses/glare in a zero-based texture slot; white pixels are excluded')
     options = parser.parse_args()
-    fit_capture(options.video, options.output, options.seconds, options.texture_seconds)
+    masks = {}
+    for entry in options.texture_exclusion:
+        slot, separator, mask = entry.partition('=')
+        if not separator or not slot.isdecimal() or not mask or int(slot) in masks:
+            parser.error('Texture exclusions require unique nonnegative SLOT=MASK.PNG entries')
+        masks[int(slot)] = Path(mask)
+    fit_capture(options.video, options.output, options.seconds, options.texture_seconds, masks)

@@ -1,3 +1,4 @@
+import { BustBackdrop } from './BustBackdrop';
 import { Capture } from './capture/Capture';
 import { useEffect } from 'react';
 import { GaussianView } from 'gaussianexpo';
@@ -11,7 +12,7 @@ function Action({ label, run }: { label: string; run: () => void }) {
   </Pressable>;
 }
 
-export function Companion() {
+export function Companion({ showBustGlow = false }: { showBustGlow?: boolean }) {
   const { importing, token, ids, message, selected, index, confirming } = useCompanion();
   const update = useCompanion.setState;
   useEffect(() => disconnect, []);
@@ -19,6 +20,7 @@ export function Companion() {
   if (importing) return <Capture />;
   return <View style={styles.screen}>
     {selected ? <>
+      {showBustGlow && <BustBackdrop />}
       <GaussianView camera={{ position:{x:0,y:0,z:.85},target:{x:0,y:-.04,z:0},verticalFov:1,near:.05,far:10 }} style={StyleSheet.absoluteFill} scene={selected.scene}
         onError={error => update({ message: error })} />
       <View style={styles.footer}>

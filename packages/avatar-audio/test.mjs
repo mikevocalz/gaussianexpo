@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {attachHeadphones, attachMouth, setListener} from './index.ts';
+
+function scene() {
+  const calls = [];
+  const param = () => ({setTargetAtTime(value,t,s) {this.value=value;calls.push([value,t,s])}});
+  const gains = [];
+  const node = () => ({connect(dest){this.dest=dest},disconnect(dest){assert.ok(!dest || this.dest===dest);this.dest=null}});
+  const context = {
+    currentTime: 2, sampleRate: 48000, destination: {},
+    listener: Object.fromEntries('positionX positionY positionZ forwardX forwardY forwardZ upX upY upZ'.split(' ').map(k=>[k,param()])),
+    createPanner(options){calls.push(options);return {...node(), positionX:param(),positionY:param(),positionZ:param()}},
+    createGain(){const gain=param();gains.push(gain);return {...node(),gain}},
+    createConvolver: node,
+  };
+  return {source:{...node(),context},context,calls,gains};
+}
+
+test('world pose, smoothing and detachment', () => {
+  const {source,context,calls} = scene();
+  setListener(context,[0,1,0],[0,0,-1],[0,1,0]);
+  const mouth=attachMouth(source,[1,1,-2]);
+  assert.equal(calls[9].distanceModel,'inverse');
+  assert.throws(()=>mouth.move(0,NaN,1));
+  mouth.move(-1,1,2);
+  assert.deepEqual(calls.slice(10),[[-1,2,.012],[1,2,.012],[2,2,.012]]);
+  mouth.dispose(); mouth.dispose(); mouth.move(0,0,0);
+  assert.equal(source.dest,null);
+  assert.equal(calls.length,13);
+});
+
+test('headphone front, right, rear, wrap and release', () => {
+  const {source,gains}=scene();
+  const filters=Array(4).fill({sampleRate:48000,numberOfChannels:2,length:512});
+  assert.throws(()=>attachHeadphones(source,filters.slice(1)));
+  const ring=attachHeadphones(source,filters);
+  const level=()=>gains.slice(1).map(g=>g.value);
+  assert.deepEqual(level(),[1,0,0,0]);
+  ring.aim(90);assert.deepEqual(level(),[0,1,0,0]);
+  ring.aim(180);assert.deepEqual(level(),[0,0,1,0]);
+  ring.aim(-45,.5);assert.deepEqual(level(),[.25,0,0,.25]);
+  ring.aim(720);assert.deepEqual(level(),[1,0,0,0]);
+  ring.dispose();ring.dispose();assert.equal(source.dest,null);
+});
+
+import { decodeKemar } from './kemar.ts';
+import { expressionTrack } from './index.ts';
+
+test('eight stereo WAVs have correct ear orientation', async () => {
+  const bank = await decodeKemar({decodeAudioData(buffer) {
+    const b = Buffer.from(buffer);
+    assert.equal(b.toString('ascii',0,4),'RIFF');
+    assert.equal(b.readUInt16LE(22),2);
+    assert.equal(b.readUInt32LE(24),44100);
+    const energy=[0,0];
+    for(let i=44;i<b.length;i+=2) energy[(i/2)%2]+=b.readInt16LE(i)**2;
+    return energy;
+  }});
+  assert.equal(bank.length,8);
+  assert.ok(bank[2][1]>bank[2][0]);
+  assert.ok(bank[6][0]>bank[6][1]);
+  assert.notDeepEqual(bank[0],bank[4]);
+});
+
+test('Nitro expression playback follows audio clock, skips stale frames and releases', () => {
+  const {context,calls}=scene();
+  const rig={expressionCount:383,setExpression:f=>calls.push(f)};
+  const frames=Array.from({length:3},()=>new ArrayBuffer(1532));
+  assert.throws(()=>expressionTrack(context,rig,[new ArrayBuffer(272)],24,3));
+  const track=expressionTrack(context,rig,frames,24,3);
+  track.tick(); assert.equal(calls.length,0);
+  context.currentTime=3;
+  track.tick(); track.tick();
+  context.currentTime=3.09; track.tick();
+  assert.equal(calls.length,2);
+  assert.equal(calls[1],frames[2]);
+  context.currentTime=3.2; assert.equal(track.tick(),false);
+  track.stop();
+  assert.equal(calls.length,3);
+  assert.ok(new Float32Array(calls[2]).every(v=>v===0));
+});

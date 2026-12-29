@@ -5,6 +5,8 @@
 ### Added
 
 - Added [Avatar Bundle v1](docs/AVATAR_BUNDLE.md), generated TypeScript and serde types, verified ingestion over Nitro, and a synthetic offscreen parity fixture.
+- Added reusable XR projection output with optional full GNM expression detail and audio-clocked Nitro playback.
+- Added optional Software Mansion spatial voice routing and horizontal headphone convolution. See [setup and limits](docs/SPATIAL_VOICE.md).
 
 ### Documentation
 

@@ -130,6 +130,7 @@ def _validate_distinct_references(references):
 
 
 def evaluate(manifest, root):
+    root = Path(root).resolve()
     frames = manifest["frames"]
     if not isinstance(manifest["subject"], str) or not manifest["subject"].strip():
         raise ValueError("Use an opaque, nonempty subject key")

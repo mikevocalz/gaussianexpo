@@ -50,3 +50,43 @@ class Head(unittest.TestCase):
         det.predict_from_image = lambda image: [1,2]
         with self.assertRaises(ValueError):
             observe(frame, **args)
+
+
+class Release(unittest.TestCase):
+    def test_pinned_files(self):
+        from sidecar.checkpoints import release_files, stage
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = dict(release_files(root))
+            self.assertEqual(len(set(files.values())), 9)
+            self.assertIn(Path("gnm_body.npz"), files.values())
+            self.assertIn(Path("glr_head_large/model.tflite"), files.values())
+            self.assertNotIn(Path("glr_head_small/model.tflite"), files.values())
+            with self.assertRaises(FileNotFoundError):
+                stage(root, root / "new")
+            self.assertFalse((root / "new").exists())
+            with self.assertRaises(FileExistsError):
+                stage(root, root)
+
+    def test_video_indices(self):
+        from sidecar.video_views import select_frames
+        self.assertEqual(select_frames([1, 2.5], 30), [30, 75])
+        for bad in ([], [0, 0.001], [-1], [float("nan")]):
+            with self.assertRaises(ValueError):
+                select_frames(bad, 30)
+
+    def test_paired_frame_order(self):
+        from sidecar.data.ava256 import read_pair
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "metadata").mkdir()
+            (root / "metadata/cameras.json").write_text('{"subject": {}}')
+            for name, ids in (("flame", [1, 2]), ("gnm", [2, 1])):
+                (root / name).mkdir()
+                np.savez(root / name / "subject.npz", frame_ids=ids,
+                         vertices_world=np.broadcast_to(np.array(ids)[:, None, None], (2, 3, 3)))
+            pair = read_pair(root, "subject", 2)
+            for name in ("gnm", "flame"):
+                self.assertTrue(np.all(pair[name + "_vertices_mm"] == 2))
+            with self.assertRaises(ValueError):
+                read_pair(root, "subject", 3)

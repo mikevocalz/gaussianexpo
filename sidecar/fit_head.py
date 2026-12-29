@@ -24,32 +24,8 @@ from gnm.prediction.predictors.detectors import iterative_detector
 from gnm.shape import gnm_jax, gnm_numpy
 from PIL import Image, ImageOps
 
-from gnm_head import verify_archives
+from checkpoints import check
 from mapped import Mapped
-
-
-def check(folder):
-    digests = {
-        "glr_head_large": "78a9d416fa61f290d0c1a22be8a60626e0b6ce4befab048b8f8ba0e5039459cc",
-        "gmr_head": "6ad55f8ce0404940b7ac1da758ec7a663f7b433de20f6d3146c41506ddf7e877",
-        "gnm_head_pca_to_openxr": "3ad858ea7c74dc6f01af3a76f442717d99de555d19616254a2271d0b5df97ea1",
-    }
-    metadata = {
-        "glr_head_large": "6e3426d4e9d84eeef0fc6fd29b00ed01ce7ea57d7da85e729a00c16bf41102b2",
-        "gmr_head": "2f5a27643cbf29a6d534668f2228aa8b86e2d701e61c9c78d19225025dad15e8",
-        "gnm_head_pca_to_openxr": "d331bceff88edda9d328d1fc5cb475f98cbacd958048ee989dd0df0cfb95f367",
-    }
-    verify_archives(folder)
-    for name, digest in metadata.items():
-        if (
-            hashlib.sha256((folder / name / "metadata.json").read_bytes()).hexdigest()
-            != digest
-        ):
-            raise ValueError(name + " metadata mismatch")
-    for name, expected in digests.items():
-        with (folder / name / "model.tflite").open("rb") as f:
-            if hashlib.file_digest(f, "sha256").hexdigest() != expected:
-                raise ValueError(name + " checksum mismatch")
 
 
 def run(folder, paths, out):

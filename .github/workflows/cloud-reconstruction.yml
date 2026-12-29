@@ -1,0 +1,26 @@
+name: Cloud reconstruction
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
+      - working-directory: cloud/reconstruction
+        run: |
+          cargo +1.90.0 fmt --check
+          cargo +1.90.0 clippy --locked --all-targets -- -D warnings
+          cargo +1.90.0 build --locked
+          cargo +1.90.0 test --locked
+      - run: python -m pip install numpy pillow
+      - run: python -m unittest discover -s sidecar -p test_cloud.py
+      - run: node --test cloud/reconstruction/client.test.mjs

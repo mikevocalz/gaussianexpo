@@ -11,4 +11,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install numpy==2.2.6
-      - run: python -m unittest sidecar.test_surface sidecar.test_gnm_head
+      - run: c++ -std=c++17 -Wall -Werror -fPIC -shared sidecar/coverage.cpp -o sidecar/coverage.so
+      - run: python -m unittest sidecar.test_surface sidecar.test_gnm_head sidecar.test_head_glb sidecar.test_coverage

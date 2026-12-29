@@ -6,6 +6,8 @@ mkdir -p smoke
 trap 'adb logcat -d >smoke/android.log' EXIT
 
 app=com.mikevocalz.gaussianexpo.example
+source scripts/android-launcher-recovery.sh
+launcher_recovery_attempted=0
 
 # Drawing in software keeps the emulator so busy that it can drop its adb connection for a moment.
 # Then nothing is known about the app, so only an answer without a process counts as a crash.
@@ -19,7 +21,7 @@ has_crashed() {
 adb install -r example/android/app/build/outputs/apk/release/app-release.apk
 adb logcat -c
 adb shell am start -W -n "$app/.MainActivity"
-for _ in $(seq 45); do
+for attempt in $(seq 45); do
   sleep 4
   if has_crashed; then
     echo "the app crashed" >&2
@@ -30,10 +32,24 @@ for _ in $(seq 45); do
     echo "the app stopped responding" >&2
     exit 1
   fi
+  if (( launcher_recovery_attempted )) && ! app_activity_focused "$app"; then
+    continue
+  fi
   adb exec-out screencap -p >smoke/android.png || continue
-  python3 scripts/check-screenshot.py smoke/android.png || continue
+  if ! python3 scripts/check-screenshot.py smoke/android.png; then
+    # Keep the visual gate unchanged; only recover a specifically identified blocker.
+    if (( ! launcher_recovery_attempted && attempt % 4 == 0 )) && launcher_anr_focused; then
+      launcher_recovery_attempted=1
+      echo "Pixel Launcher ANR covers the render surface; trying one scoped recovery"
+      recover_launcher_anr "$app" || echo "Launcher recovery did not complete" >&2
+    fi
+    continue
+  fi
   # Only the worklet on the UI thread moves the persona.
   sleep 2
+  if (( launcher_recovery_attempted )) && ! app_activity_focused "$app"; then
+    continue
+  fi
   adb exec-out screencap -p >smoke/android-later.png || continue
   if python3 scripts/check-screenshot.py smoke/android.png smoke/android-later.png; then exit 0; fi
 done

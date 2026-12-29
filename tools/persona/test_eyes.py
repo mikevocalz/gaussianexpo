@@ -89,7 +89,7 @@ class EyeTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get('GNM_BODY_NPZ'), 'public model path not supplied')
     def test_template_eye_layers_survive_actual_export_and_turn_previews(self):
         from unittest.mock import patch
-        from export_persona import build
+        from export_persona import build, mouth
         with np.load(os.environ['GNM_BODY_NPZ'], allow_pickle=False) as model:
             vertices = model['template_vertex_positions']
             joints = model['template_joint_positions']
@@ -108,7 +108,20 @@ class EyeTests(unittest.TestCase):
                 'controls.targets', return_value=np.zeros((6,len(basis)))
             ):
                 out = Path(tmp)
-                records = build(model,fit,[photo]*3,out,preview_turns=True)
+                mask = np.zeros(photo.shape[:2], bool)
+                mask[:, 238:274] = True
+                with patch('export_persona.visible', wraps=visible) as project, patch(
+                    'export_persona.mouth.shade', wraps=mouth.shade
+                ) as shade:
+                    records = build(model, fit, [photo]*3, out, preview_turns=True,
+                                    exclusion_masks={0: mask})
+                points = project.call_args_list[0].args[0]
+                x, y, z = points.T
+                preferred_front = (np.abs(x) < .062) & (y > 1.49) & (y < 1.666) & (z > .103)
+                front, *turns = [visible(*call.args)[0] for call in project.call_args_list]
+                observed_turn_only = preferred_front & (~front) & np.logical_or.reduce(turns)
+                self.assertGreater(observed_turn_only.sum(), 100)
+                self.assertTrue(shade.call_args.kwargs['sampled'][observed_turn_only].all())
                 self.assertEqual(len(records), 639600)
                 self.assertEqual((out/'persona.splat').stat().st_size, len(records)*32)
                 self.assertTrue((out/'persona.gnmpack').stat().st_size > 0)

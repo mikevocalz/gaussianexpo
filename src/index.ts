@@ -34,3 +34,4 @@ export { parseAvatarManifest } from './avatarBundle';
 export function loadAvatarBundle(source: BundleSource, target: BundleTarget, deviceBudget?: number) {
   return ingestAvatarBundle(source, target, Scenes, Rigs, deviceBudget);
 }
+export { createSpatialPersonaDriver, type AvatarBinding, type SpatialFrame } from './spatialPersona';

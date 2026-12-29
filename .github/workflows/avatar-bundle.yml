@@ -1,0 +1,24 @@
+name: Avatar Bundle
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BUNDLE_FIXTURE: ${{ github.workspace }}/.bundle-fixture
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node packages/avatar-bundle/generate.mjs && git diff --exit-code
+      - run: node packages/avatar-bundle/fixture.mjs "$BUNDLE_FIXTURE"
+      - run: node packages/avatar-bundle/test.mjs
+      - run: sudo apt-get update && sudo apt-get install --yes mesa-vulkan-drivers
+      - run: rustup toolchain install
+      - run: cargo test --manifest-path packages/avatar-bundle/rust/Cargo.toml --release

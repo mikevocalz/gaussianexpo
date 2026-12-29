@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from appearance import bust_fade, finish_bust, match_exposure
+from appearance import bust_fade, match_exposure
 from export_persona import visible
 from fit_capture_video import fit_capture
 
@@ -21,17 +21,13 @@ class AppearanceTests(unittest.TestCase):
         np.testing.assert_array_equal(match_exposure(anchor, dimmer, np.zeros(160, bool)), dimmer)
         np.testing.assert_array_equal(anchor[0], [100, 90, 75])
 
-    def test_fade_and_tint_stay_below_the_face_and_do_not_modify_hands(self):
+    def test_fade_stays_below_the_face_and_does_not_modify_hands(self):
         heights = [1.405, 1.425, 1.445, 1.463, 1.63, 1.425]
         points = np.array([[0, y, 0] for y in heights])
         hand = np.array([False] * 5 + [True])
         fade = bust_fade(points, hand)
         np.testing.assert_array_equal(fade[[0, 3, 4, 5]], [0, 1, 1, 1])
         self.assertTrue(np.all(np.diff(fade[:5]) >= 0))
-        original = np.full(points.shape, 50.)
-        tinted = finish_bust(points, original, hand)
-        self.assertGreater(tinted[1, 2], tinted[1, 0])
-        np.testing.assert_array_equal(tinted[[0,4,5]], original[[0,4,5]])
 
     def test_projected_texture_uses_bilinear_sampling(self):
         image = np.array([[[0]*3, [100]*3], [[200]*3, [240]*3]], dtype='u1')

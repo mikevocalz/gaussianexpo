@@ -9,6 +9,7 @@ import appearance
 import body
 import controls
 import eyes
+from presentation import composite_preview
 
 
 def write_pack(path, model, vertices, joints, triangles, expressions, keep, fade, regions):
@@ -106,7 +107,7 @@ def visible(points, pose, photo, spacing, foreground=None, exclusion=None):
     return valid, rgb, direction
 
 
-def preview(path, points, colors, angle=0, side=640, opacity=None, depth_tolerance=.004):
+def preview(path, points, colors, angle=0, side=640, opacity=None, depth_tolerance=.004, *, show_glow=True):
     from math import sin, cos, radians
     theta = radians(angle)
     x, y, z = points.T
@@ -132,7 +133,7 @@ def preview(path, points, colors, angle=0, side=640, opacity=None, depth_toleran
     alpha=np.clip(density[:,:,None]*8,0,1)
     crop=np.minimum((.97-np.arange(side)/side)[:,None],(.443-abs(np.arange(side)/side-.5))[None,:])
     alpha*=np.clip(crop[:,:,None]*7,0,1)
-    Image.fromarray((rgb*alpha+[21,24,31]*(1-alpha)).clip(0,255).astype('u1')).save(path)
+    Image.fromarray(composite_preview(rgb, alpha, show_glow=show_glow)).save(path)
 
 
 def register_ears(vertices, center, retention):
@@ -266,7 +267,6 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
         register_ears(vertices, center, ear_retention)
         points = np.einsum('ijk,ij->ik',vertices[corners],weights)
     fade = appearance.bust_fade(vertices, region[keep] > 0)
-    colors = appearance.finish_bust(points, colors, hand)
     for name, color in [('mouth_sock',[57,22,25]), ('gums',[132,63,63]),
                         ('teeth',[219,207,188]), ('tongue',[186,83,96])]:
         colors[groups[name][keep][corners[:,0]]] = color

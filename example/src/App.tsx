@@ -1,3 +1,5 @@
+import { Companion } from './Companion';
+import { configured } from './companionStore';
 import { StatusBar } from 'expo-status-bar';
 import { GaussianView, type Camera } from 'gaussianexpo';
 import { useEffect } from 'react';
@@ -13,6 +15,10 @@ const CAMERA: Camera = {
 };
 
 export function App() {
+  return configured ? <Companion showBustGlow /> : <Demo />;
+}
+
+function Demo() {
   const { persona, isDrawn, error, areHandsVisible, start, setDrawn, fail, toggleHands } = useExample();
   useEffect(start, [start]);
 

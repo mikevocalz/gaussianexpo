@@ -12,6 +12,7 @@ use crate::{ANDROID_XR_BLENDSHAPE_COUNT, CanonicalFaceFrame};
 pub struct OpenXrToGnmProjection {
     matrix: Vec<f32>,
     expression_len: usize,
+    bounded: bool,
 }
 
 impl OpenXrToGnmProjection {
@@ -33,7 +34,8 @@ impl OpenXrToGnmProjection {
         if let Some(index) = matrix.iter().position(|value| !value.is_finite()) {
             return Err(ProjectionError::NonFinite { index });
         }
-        Ok(Self { matrix, expression_len })
+        let bounded = matrix.iter().all(|v| v.abs() <= f32::MAX / 256.0);
+        Ok(Self { matrix, expression_len, bounded })
     }
 
     /// Creates a projection from little-endian `f32` bytes in the same row-major layout.
@@ -66,6 +68,44 @@ impl OpenXrToGnmProjection {
     #[must_use]
     pub fn project(&self, frame: &CanonicalFaceFrame) -> Vec<f32> {
         let mut output = vec![0.0; self.expression_len];
+        self.accumulate(frame, &mut output);
+        output
+    }
+
+    /// Writes a full expression frame into reusable storage. Supply a same-basis detail vector
+    /// to add independent animation controls or pass `None` for pure tracking. Never accumulates
+    /// across ticks. A rejected frame leaves the previous output untouched.
+    ///
+    /// # Errors
+    /// Rejects wrong lengths, non-finite controls and values that could overflow the output.
+    pub fn project_into(
+        &self,
+        frame: &CanonicalFaceFrame,
+        detail: Option<&[f32]>,
+        output: &mut [f32],
+    ) -> Result<(), &'static str> {
+        if output.len() != self.expression_len {
+            return Err("wrong output length");
+        }
+        if !frame.blendshapes.iter().all(|v| (0.0..=1.0).contains(v)) {
+            return Err("invalid tracking weights");
+        }
+        if !self.bounded {
+            return Err("unsafe projection range");
+        }
+        if let Some(values) = detail {
+            if values.len() != self.expression_len || !values.iter().all(|v| v.abs() <= f32::MAX / 2.0) {
+                return Err("invalid detail vector");
+            }
+            output.copy_from_slice(values);
+        } else {
+            output.fill(0.0);
+        }
+        self.accumulate(frame, output);
+        Ok(())
+    }
+
+    fn accumulate(&self, frame: &CanonicalFaceFrame, output: &mut [f32]) {
         for (row, weight) in frame.blendshapes.iter().enumerate() {
             if *weight == 0.0 {
                 continue;
@@ -77,7 +117,6 @@ impl OpenXrToGnmProjection {
                 *coefficient += weight * matrix_value;
             }
         }
-        output
     }
 }
 

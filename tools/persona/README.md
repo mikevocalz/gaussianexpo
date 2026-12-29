@@ -1,0 +1,40 @@
+# Private Body v4 development receiver
+
+Use an isolated Python 3.12+ environment and a private directory outside the repository. Install NumPy, SciPy, Pillow, MediaPipe and the Python package from [Google GNM](https://github.com/google/GNM). Fetch [GNM v4.0](https://huggingface.co/google/gnm-v4/tree/main/v4_0) and the [MediaPipe face landmarker](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) separately. Keep all assets private.
+
+```sh
+export PERSONA_BODY_MODEL="$HOME/models/gnm_body.npz"
+export PERSONA_HEAD_MODEL="$HOME/models/gnm_head.npz"
+export PERSONA_OPENXR_MODEL="$HOME/models/gnm_openxr_head.npz"
+export PERSONA_FACE_MODEL="$HOME/models/face_landmarker.task"
+export PERSONA_TOKEN="$(openssl rand -hex 32)"
+cd tools/persona
+python -m unittest test_persona_host test_ears
+python persona_host.py --out "$HOME/private-personas"
+```
+
+Provide the key to your own device privately. Bind a trusted HTTPS gateway to the loopback service on port 8777. Preserve authorization headers and content lengths, allow up to 64 MiB and disable caching and request body logs. Never put the key in the Expo environment. This single-owner prototype accepts one fitting job at a time. The key grants full read and delete access. Original receiver images are temporary. Failed jobs and unapproved previews expire after about 30 minutes. Saved fits persist until deleted. Protect the storage and any backups.
+
+Select a neutral front and two opposite 25–35 degree views with both eyes visible. Optional inputs include both smiles, raised brows and closed eyes. Use even light and one face per JPEG under 16 megapixels. Full profiles may fail detection. Review manually for pose coverage and blurring. Automatic capture, video import and hand scanning are outstanding.
+
+The exporter fits face identity directly to Body v4 with a sparse landmark correspondence, projects three photo textures and packages a bust with independently hideable template hands. Head and OpenXR Head supply the expression conversion only. Occluded texture is estimated. Oral surfaces and eyes use simple colors. Hair and beard have no separate geometry.
+
+For offline calibration, build accepts optional profiles as tuples of model X sign, RGB image, top and bottom ear pixels, rear edge X, ear width and horizontal lobe drift. Set ear_retention between zero and one to reduce protrusion. This requires manual measurements from full profiles and is separate from the phone workflow.
+
+## Fit from a local recording
+
+For better hairline and ear boundaries, set `PERSONA_SEGMENTATION_MODEL` to MediaPipe’s [Selfie Multiclass model](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite). It excludes background pixels during projection; it does not recover 3D hair. Without it, projection uses the existing geometry-only visibility test.
+
+The phone flow still imports JPEGs. To use a recording offline, install FFmpeg and select frame times that show a steady, neutral front and opposing 25–35° turns, then optionally select expression frames. Keep the entire hairline and chin inside the image; do not use a blurred full profile as a texture reference.
+
+```sh
+python fit_capture_video.py /path/to/private-capture.mp4 /path/to/private-fit --seconds 12 3 8 24 32
+```
+
+The first three timestamps are in **capture-role order**, not necessarily chronological. Up to four subsequent timestamps can inform expression fitting. Pass up to two additional neutral, farther side views using `--texture-seconds`; they are only used for projection, not for identity or the expression presets. The CLI extracts temporary JPEG frames locally without audio and removes them after the fit. Keep the output rig, splats, images and any footage out of Git. The original remains untouched.
+
+Review front and both turns before saving. The fit uses neutral views for identity, rejects poor landmarks, aligns exposure using overlap with the frontal texture, and adds a subtle edge tint and fade at the lower bust. It does not reconstruct strand geometry or unseen surfaces. If practical, capture without reflective glasses so pupils and eyelids are visible; glasses are not yet a separately tracked 3D accessory. The offline preview is not proof of mobile or headset tracking.
+
+```sh
+python -m unittest test_appearance test_persona_host test_ears
+```

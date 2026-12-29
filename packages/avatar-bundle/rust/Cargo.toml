@@ -1,0 +1,19 @@
+[package]
+name = "avatar-bundle"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+# Keep serde and verification tools out of the mobile static library.
+[workspace]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+sha2 = "0.10"
+gaussian-core = { path = "../../../crates/gaussian-core" }
+gaussian-engine = { path = "../../../crates/gaussian-engine" }
+gaussian-gnm = { path = "../../../crates/gaussian-gnm" }
+gaussian-render = { path = "../../../crates/gaussian-render" }

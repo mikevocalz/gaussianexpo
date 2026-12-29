@@ -28,7 +28,7 @@ export async function loadPersona(): Promise<Persona> {
 }
 
 /** Axis-angle triplets, in radians, that raise the hands in front of the shoulders. */
-const RAISED_HANDS: Record<string, [number, number, number]> = {
+export const RAISED_HANDS: Record<string, [number, number, number]> = {
   left_arm: [0.7, 0, 0.3],
   right_arm: [0.7, 0, 0.3],
   left_elbow: [0, 2.15, 0],

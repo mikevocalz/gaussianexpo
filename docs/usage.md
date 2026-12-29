@@ -118,3 +118,32 @@ Supported regions: bust, left-hand, right-hand. Opacity is clamped to 0–1. Thi
 - Do not update identity while a bind is in progress.
 - Reuse parameter buffers; setters copy supplied bytes.
 - The renderer skips unchanged frames; update camera, scene or rig state to trigger new output.
+
+### Drive named facial controls without changing identity
+
+A rig already evaluates geometry from its cached neutral identity mesh. After setting its
+identity and binding your scene, compile an expression controller once for that rig. Supply
+**neutral-relative coefficient deltas calibrated to the exact GNM model used by the rig**.
+A matching coefficient count alone does not establish basis compatibility. Channel names below
+are app-defined, not an official mapping from another tracker or the FlexAvatar++ weights.
+
+```ts
+import { createExpressionController } from 'gaussianexpo';
+
+const face = createExpressionController(rig, {
+  targets: {
+    jawOpen: calibratedJawDelta,
+    cheekRaise: calibratedCheekDelta,
+    blinkLeft: calibratedBlinkLeftDelta,
+  },
+});
+
+face.apply({ jawOpen: 0.35, blinkLeft: 0.8 });
+face.reset(); // call when tracking stops; leaves supplied identity and pose alone
+```
+
+Each update is absolute: omitted channels are zero, so values never accumulate between
+frames. Invalid weights and malformed profiles are rejected before reaching the rig. An
+optional neutral expression can be supplied; otherwise the profile uses zero coefficients.
+Use one driver for a rig at a time. This helper does not infer a mapping or fit/retexture
+a capture, and it is not a learned deformation model.

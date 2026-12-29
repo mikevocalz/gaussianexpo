@@ -1,0 +1,13 @@
+[package]
+name = "gaussian-xr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Android XR/OpenXR face-driving adapters and backend policy for Gaussian personas"
+
+[lints]
+workspace = true
+
+[dependencies]

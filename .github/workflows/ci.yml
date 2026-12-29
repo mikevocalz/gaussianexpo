@@ -57,7 +57,10 @@ jobs:
       - name: Check that the generated bindings are up to date
         run: npm run specs && git add --all && git diff --cached --exit-code
       - run: npm run typecheck
+      - run: node --test tests/expression.mjs
       - run: npm run build
+      - run: npm ci --ignore-scripts && npm test
+        working-directory: packages/avatar-audio
       - run: npm ci && npm run typecheck
         working-directory: example
 
@@ -67,6 +70,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+      - name: Check Pixel Launcher recovery boundaries
+        run: bash scripts/test-android-launcher.sh
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2

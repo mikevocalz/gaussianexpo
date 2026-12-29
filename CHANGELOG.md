@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Compile local GNM Head captures into v1 splat bundles, bind through Nitro and prepare UV motion inputs. See [Avatar Studio](docs/AVATAR_STUDIO.md).
 
 - Add optional triangle-specific GNM surface binding and CPU surface detail extraction. See [surface notes](docs/SURFACE.md).
 

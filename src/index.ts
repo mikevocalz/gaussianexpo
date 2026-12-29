@@ -13,3 +13,4 @@ export type {
 } from './specs/GaussianScene.nitro';
 export type { Camera } from './specs/NativeGaussianView.nitro';
 export { GnmRig } from './specs/GnmRig.nitro';
+export { loadHeadAvatar, type HeadBundleInput } from './AvatarStudio';

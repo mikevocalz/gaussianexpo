@@ -10,6 +10,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install numpy==2.2.6
+      - run: python -m pip install numpy==2.2.6 scipy==1.15.3 Pillow==11.3.0
       - run: c++ -std=c++17 -Wall -Werror -fPIC -shared sidecar/coverage.cpp -o sidecar/coverage.so
-      - run: python -m unittest sidecar.test_surface sidecar.test_gnm_head sidecar.test_head_glb sidecar.test_coverage
+      - run: python -m unittest sidecar.test_surface sidecar.test_gnm_head sidecar.test_head_glb sidecar.test_coverage sidecar.test_studio sidecar.test_calibrated
+      - name: Decode, bind and drive the exported head with Rust
+        run: |
+          export STUDIO_FIXTURE="$RUNNER_TEMP/head"
+          python -m sidecar.test_studio "$STUDIO_FIXTURE"
+          mkdir -p crates/gaussian-engine/tests
+          cp sidecar/check_studio.rs crates/gaussian-engine/tests/studio.rs
+          cargo test -p gaussian-engine --test studio

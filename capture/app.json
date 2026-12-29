@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Avatar Capture",
+    "slug": "gaussianexpo-capture",
+    "version": "0.1.0",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#101014",
+    "ios": {
+      "bundleIdentifier": "com.mikevocalz.gaussianexpo.capture",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Record guided avatar photos and a silent expression video.",
+        "NSPhotoLibraryUsageDescription": "Choose photos and a video for your avatar."
+      }
+    },
+    "android": {
+      "package": "com.mikevocalz.gaussianexpo.capture",
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
+    }
+  }
+}

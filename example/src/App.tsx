@@ -1,5 +1,7 @@
 import { Companion } from './Companion';
 import { configured } from './companionStore';
+import { create } from 'zustand';
+import { Studio } from './guided/Studio';
 import { StatusBar } from 'expo-status-bar';
 import { GaussianView, type Camera } from 'gaussianexpo';
 import { useEffect } from 'react';
@@ -14,8 +16,11 @@ const CAMERA: Camera = {
   far: 10,
 };
 
+const useMode = create(() => ({ studio: false }));
 export function App() {
-  return configured ? <Companion showBustGlow /> : <Demo />;
+  const studio = useMode((state) => state.studio);
+  if (configured) return <Companion showBustGlow />;
+  return studio ? <Studio close={() => useMode.setState({ studio: false })} /> : <Demo />;
 }
 
 function Demo() {
@@ -35,6 +40,13 @@ function Demo() {
         onReady={setDrawn}
         onError={fail}
       />
+      <Pressable
+        accessibilityRole="button"
+        style={[styles.button, { position: 'absolute', top: 64, right: 20 }]}
+        onPress={() => useMode.setState({ studio: true })}
+      >
+        <Text style={styles.buttonText}>Avatar Studio</Text>
+      </Pressable>
       <View style={styles.footer}>
         <Text accessibilityLiveRegion="polite" style={[styles.status, error && styles.error]}>
           {status}
@@ -66,7 +78,13 @@ const styles = StyleSheet.create({
   },
   status: { flexShrink: 1, color: '#c9c9d1', fontSize: 15 },
   error: { color: '#ff9a8a' },
-  button: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 8, backgroundColor: '#f2f2f5' },
+  button: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    borderRadius: 8,
+    backgroundColor: '#f2f2f5',
+  },
   dimmed: { opacity: 0.5 },
   buttonText: { color: '#101014', fontSize: 15, fontWeight: '600' },
 });

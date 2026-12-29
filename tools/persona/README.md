@@ -17,7 +17,7 @@ Provide the key to your own device privately. Bind a trusted HTTPS gateway to th
 
 Select a neutral front and two opposite 25–35 degree views with both eyes visible. Optional inputs include both smiles, raised brows and closed eyes. Use even light and one face per JPEG under 16 megapixels. Full profiles may fail detection. Review manually for pose coverage and blurring. Automatic capture, video import and hand scanning are outstanding.
 
-The exporter fits face identity directly to Body v4 with a sparse landmark correspondence, projects three photo textures and packages a bust with independently hideable template hands. Head and OpenXR Head supply the expression conversion only. Occluded texture is estimated. Oral surfaces and eyes use simple colors. Hair and beard have no separate geometry.
+The exporter fits face identity directly to Body v4 with a sparse landmark correspondence, projects three photo textures and packages a bust with independently hideable template hands. Head and OpenXR Head supply the expression conversion only. Occluded texture is estimated. Eyes use separately sampled sclera, iris and pupil geometry on the v4 eye triangles. Eyelids remain part of the existing facial expression mesh. Hair and beard have no separate geometry.
 
 For offline calibration, build accepts optional profiles as tuples of model X sign, RGB image, top and bottom ear pixels, rear edge X, ear width and horizontal lobe drift. Set ear_retention between zero and one to reduce protrusion. This requires manual measurements from full profiles and is separate from the phone workflow.
 
@@ -40,3 +40,28 @@ python -m unittest test_appearance test_persona_host test_ears
 ```
 
 To verify the presentation without a capture or model weights, run `python -m unittest discover -s tools/persona -p 'test_presentation.py' -v` from the repository root. Regenerate the shared app backplate with `python tools/persona/presentation.py example/assets/persona-bust-halo.png`.
+### Eye motion and glasses
+
+`createBodyV4GazeWriter(rig.jointNames)` writes independent left/right yaw and pitch
+into the two eye joints of an existing rotation buffer. It leaves head, jaw and body
+rotations untouched; send the full buffer through the existing persona driver once
+per frame. The companion plays a small two-eye gaze curve; its existing Blink
+expression drives the lids, not the eyeball material. This is GNM Body v4
+calibration, not live eye tracking. Iris color is procedural, not inferred.
+
+Prefer a bare-face texture reference. For glasses or glare in one source image,
+provide a matching PNG with white over the rim/reflection to exclude and black
+elsewhere. For example, pass `--texture-exclusion 1=/private/rim-mask.png` to
+`fit_capture_video.py` to exclude those pixels from the second texture frame.
+Each image requiring exclusion needs its own mask. A mask protects texture
+sampling; it cannot reconstruct unseen skin, correct occluded landmarks, or
+generate a separately tracked 3D accessory. A second clear view is still useful.
+
+The eye tests render synthetic gaze, lid and rim occlusion into CPU preview pixels,
+not into a device camera feed. Measure eye/lid intersections and run the with- and
+without-glasses comparison on native hardware before calling this qualified.
+
+```sh
+GNM_BODY_NPZ=/path/to/gnm_body.npz python -m unittest discover -s tools/persona
+node --test tests/gaze.mjs
+```

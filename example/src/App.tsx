@@ -15,7 +15,7 @@ const CAMERA: Camera = {
 };
 
 export function App() {
-  return configured ? <Companion /> : <Demo />;
+  return configured ? <Companion showBustGlow /> : <Demo />;
 }
 
 function Demo() {

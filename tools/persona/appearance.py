@@ -28,14 +28,6 @@ def bust_fade(vertices, is_hand):
     return np.where(is_hand, 1., np.minimum(y, side))
 
 
-def finish_bust(points, colors, is_hand):
-    """A subtle cool edge under the shoulders; face, hair and hands are untouched."""
-    rise = smoothstep(1.407, 1.423, points[:, 1])
-    fall = 1 - smoothstep(1.431, 1.483, points[:, 1])
-    tint = np.where(is_hand, 0., .20 * rise * fall)
-    return colors * (1 - tint[:, None]) + np.array([104., 127., 165.]) * tint[:, None]
-
-
 def selfie_masks(photo, model_path):
     """Return foreground and hair confidence in source pixels."""
     import mediapipe as mp

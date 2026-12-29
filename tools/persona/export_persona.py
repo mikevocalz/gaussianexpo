@@ -174,7 +174,7 @@ def ear_colors(points, colors, profiles):
 
 
 def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., texture_count=3,
-          preview_turns=False, exclusion_masks=None):
+          preview_turns=False, exclusion_masks=None, crown=None):
     v, joints, basis, channels, cameras, errors, _ = fit
     poses = cameras if poses is None else poses
     exclusion_masks = {} if exclusion_masks is None else exclusion_masks
@@ -220,6 +220,13 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
         offset = np.einsum('ijk,ij->ik',posed[corners],weights)
         foreground, hair = appearance.selfie_masks(photo, segmenter) if segmenter else (None, None)
         mask, rgb, direction = visible(offset, pose, photo, spacing, foreground, exclusion_masks.get(i))
+        # The rigid eye islands are excluded from exterior sampling. Mask
+        # socket samples behind each globe along the orthographic view ray.
+        for _, pivot, radius in eyeballs:
+            relative = offset - pivot
+            along = relative @ direction
+            lateral2 = np.sum(relative**2,axis=1) - along**2
+            mask &= (lateral2 >= radius**2) | (along >= np.sqrt(np.maximum(0,radius**2-lateral2)))
         incidence = np.abs(normals @ direction)
         score = (.12 + .88 * incidence**2) * mask
         if i == 0:
@@ -277,6 +284,20 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
     if not seen.all():
         nearest = cKDTree(points[seen]).query(points[~seen])[1]
         colors[~seen] = colors[seen][nearest]
+    if crown is not None:
+        if not segmenter:
+            raise ValueError('A segmented crown requires PERSONA_SEGMENTATION_MODEL')
+        photo, pose = crown
+        foreground, hair = appearance.selfie_masks(photo, segmenter)
+        pose = pose.copy()
+        pose[1,3] += appearance.align_crown(body.project(points[points[:,1]>1.63],pose),foreground)
+        mask, rgb, _ = visible(points,pose,photo,spacing,foreground)
+        x,y = np.rint(body.project(points,pose)).astype(int).T
+        support = hair[y.clip(0,hair.shape[0]-1),x.clip(0,hair.shape[1]-1)]
+        rgb = appearance.match_exposure(anchor_rgb,rgb,anchor_zone & anchor_visible & mask)
+        colors = appearance.scalp_transfer(colors,points,rgb,support,mask & ~hand)
+        colors = appearance.fill_scalp(points,colors,support,mask & ~hand,seen,rgb)
+    colors = appearance.correct_outliers(points,colors,~hand & (points[:,1]>1.47))
     if profiles:
         ear_colors(points-center, colors, profiles)
         register_ears(vertices, center, ear_retention)
@@ -373,7 +394,7 @@ def read_photo(path, exclusion_path=None):
     return photo, exclusion
 
 
-def export_persona(images: list[Path], out: Path, *, texture_count=3, preview_turns=False, exclusion_paths=None):
+def export_persona(images: list[Path], out: Path, *, texture_count=3, preview_turns=False, exclusion_paths=None, refine_shape=False, beard_mm=0., crown_path=None):
     if not 3 <= texture_count <= 5 or not texture_count <= len(images) <= texture_count + 4:
         raise ValueError('Expected three neutral views, up to two extra texture views and up to four expressions')
     exclusion_paths = exclusion_paths or {}
@@ -385,8 +406,15 @@ def export_persona(images: list[Path], out: Path, *, texture_count=3, preview_tu
     observations = body.detect(photos)
     model = body.load()
     fit = body.fit(model, observations, neutral_count=texture_count)
+    if refine_shape or beard_mm:
+        from structure import refine
+        fit = refine(fit, observations, beard_mm/1000)
+    crown = None
+    if crown_path is not None:
+        photo, _ = read_photo(crown_path)
+        crown = (photo, body.camera(fit[-1],body.detect([photo])[0]))
     for error, landmarks in zip(fit[5], observations):
         if not np.isfinite(error) or error > np.ptp(landmarks[:,0])*.1:
             raise ValueError('Landmark fit failed quality check')
     return build(model,fit,photos,out,texture_count=texture_count,preview_turns=preview_turns,
-                 exclusion_masks=exclusions)
+                 exclusion_masks=exclusions,crown=crown)

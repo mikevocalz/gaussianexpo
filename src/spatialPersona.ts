@@ -73,7 +73,7 @@ export function createSpatialPersonaDriver(
         pose[b.offset+1] = y*k;
         pose[b.offset+2] = z*k;
       }
-      if (f.gaze) gaze(pose, f.gaze.left, f.gaze.right);
+      if (f.gaze) gaze(pose, f.gaze.left, f.gaze.right, true);
       const sample = speech?.sample(f.seconds);
       if (sample && sample.length !== face.length) throw new RangeError('Wrong speech length');
       for (let i=0; i<face.length; i++) face[i] = f.face?.[i] ?? sample?.[i] ?? 0;

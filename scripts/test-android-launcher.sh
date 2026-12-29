@@ -17,7 +17,7 @@ timeout() {
 }
 adb() {
   case "$*" in
-    'shell dumpsys window windows')
+    'shell dumpsys window')
       (( adb_ok )) || return 1
       printf '%s\n' "$focus" ;;
     'shell am force-stop com.google.android.apps.nexuslauncher')

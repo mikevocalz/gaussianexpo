@@ -110,18 +110,32 @@ class EyeTests(unittest.TestCase):
                 out = Path(tmp)
                 mask = np.zeros(photo.shape[:2], bool)
                 mask[:, 238:274] = True
-                with patch('export_persona.visible', wraps=visible) as project, patch(
+                projected = []
+
+                def trace_visibility(points, *args):
+                    valid, rgb, direction = visible(points, *args)
+                    # The exporter culls samples behind the eye globes in place.
+                    # Retain both the projection-only mask and the final mask.
+                    projected.append((points, valid.copy(), valid))
+                    return valid, rgb, direction
+
+                with patch('export_persona.visible', side_effect=trace_visibility), patch(
                     'export_persona.mouth.shade', wraps=mouth.shade
                 ) as shade:
                     records = build(model, fit, [photo]*3, out, preview_turns=True,
                                     exclusion_masks={0: mask})
-                points = project.call_args_list[0].args[0]
-                x, y, z = points.T
+                x, y, z = projected[0][0].T
                 preferred_front = (np.abs(x) < .062) & (y > 1.49) & (y < 1.666) & (z > .103)
-                front, *turns = [visible(*call.args)[0] for call in project.call_args_list]
-                observed_turn_only = preferred_front & (~front) & np.logical_or.reduce(turns)
+                front, *turns = [valid for _, _, valid in projected]
+                projected_turn = np.logical_or.reduce([raw for _, raw, _ in projected[1:]])
+                visible_turn = np.logical_or.reduce(turns)
+                observed_turn_only = preferred_front & (~front) & visible_turn
+                behind_eyes = preferred_front & (~front) & projected_turn & (~visible_turn)
+                sampled = shade.call_args.kwargs['sampled']
                 self.assertGreater(observed_turn_only.sum(), 100)
-                self.assertTrue(shade.call_args.kwargs['sampled'][observed_turn_only].all())
+                self.assertTrue(sampled[observed_turn_only].all())
+                self.assertTrue(behind_eyes.any())
+                self.assertFalse(sampled[behind_eyes].any())
                 self.assertEqual(len(records), 639600)
                 self.assertEqual((out/'persona.splat').stat().st_size, len(records)*32)
                 self.assertTrue((out/'persona.gnmpack').stat().st_size > 0)

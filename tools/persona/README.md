@@ -92,3 +92,68 @@ report. Skin, gums and unscored background use ID 0. The CPU reference uses
 the real model's mesh and depth, not the native splat renderer. Passing the
 template tests does not guarantee the same lip seal for a personalized fit,
 native transparency/depth ordering, or device speech tracking.
+
+## Refine the reusable rig and inspect source views
+
+The optional offline fit uses three neutral views for a regularized 3D correction.
+Choose a frontal frame and two opposing turns with both eyes visible. Choose a
+separate chin-down frame for the crown and leave glasses off for the neutral
+scan. Supply texture exclusion masks as above for glare or frame occlusion.
+Use the MediaPipe selfie multiclass model in PERSONA_SEGMENTATION_MODEL.
+Example times are in seconds and depend on your recording.
+
+```sh
+python fit_capture_video.py input.mp4 private-fit --seconds 0.5 2 4 --refine-shape --crown-second 6 --beard-mm 0
+```
+
+Beard extension is optional and ranges from 0 to 45 mm. Estimate the visible
+outer silhouette from a side view. The correction extends the surface below
+the lower lip without changing the neutral landmark observations. It cannot
+measure the hidden jaw. Inspect held-out turns before accepting the result.
+Scalp fill estimates missing rear colors from observed hair. It does not add
+individual strand geometry.
+
+For a separate, silent diagnostic with fresh foreground colors on each frame,
+install opencv-python-headless and build the local C++ projection helper.
+
+```sh
+c++ -std=c++17 -O3 -fPIC -shared project.cpp -o project.so
+python view_cloud.py input.mp4 private-review.mp4 --seconds 0.5 2 4 --library ./project.so
+```
+
+Use only a locally built library. Add --glasses for a removable sample frame
+around the eye pivots. This does not reconstruct physical eyewear. The preview
+uses the current observed silhouette and a small camera offset over fitted
+depth. It cannot demonstrate independent head rotation, speech inference or
+native device rendering. Missing detections hold the previous frame.
+
+### Registered multiview review
+
+Use registered_fit.track_geometry with corresponding neutral landmarks in metres,
+per-view pixel observations in the 68-point map order, and separate held-out
+observations. Inspect geometry_gate_pass before accepting a fit. The adjustment
+helper is for review and does not authorize a failed fit for release. Use
+registered_fit.calibrate and fuse on already registered V × N × 3 RGB samples
+in 0–255 units, integer Material labels and V × N confidence. Supply reviewed
+per-view RGB gains explicitly when automatic calibration fails. Invalid pixels
+are returned as NaN with a false validity mask. Keep internal surfaces separate.
+The face_detail_gate module requires independent annotated validation data.
+
+### Fixed appearance replay
+
+For a locally prepared bound bundle, use the following from tools/persona with
+NumPy, Pillow and a C++ compiler. Only load a library you built locally.
+
+```sh
+c++ -O3 -shared -fPIC fixed_compositor.cpp -o fixed.so
+python replay_fixed.py /path/to/bundle review.png --library ./fixed.so --frame 0 --yaw 35
+```
+
+This offline CPU diagnostic reads persona.splat, a GNMP v1 persona.gnmpack,
+expressions.json, timeline.json and binding.npz. Each splat uses three unsigned
+mesh indices (corners), three barycentric weights (weights) and a boolean eye
+flag (eye). Timeline entries contain yaw in radians, eight preset amounts in the
+order in replay_fixed.load and horizontal gaze in radians. The preview uses a
+constant screen-space kernel, estimated eye pivots and a composited bust fade.
+The plain capture CLI does not generate these extra bindings. Keep the entire
+bundle private. A neutral splat alone has no animation.

@@ -3,7 +3,7 @@
 # Android 15 gives this system dialog the title "Application Not Responding: <process>".
 launcher_anr_focused() {
   local windows
-  windows=$(timeout 20 adb shell dumpsys window windows) || return 1
+  windows=$(timeout 20 adb shell dumpsys window) || return 1
   grep -Eq '^[[:space:]]*mCurrentFocus=Window[{][^}]*[[:space:]]Application Not Responding: com[.]google[.]android[.]apps[.]nexuslauncher[}][[:space:]]*$' <<<"$windows"
 }
 
@@ -21,7 +21,7 @@ recover_launcher_anr() {
 # Require this activity's actual focused Window, not just a resumed ActivityTaskManager entry.
 app_activity_focused() {
   local app=$1 windows line
-  windows=$(timeout 20 adb shell dumpsys window windows) || return 1
+  windows=$(timeout 20 adb shell dumpsys window) || return 1
   while IFS= read -r line; do
     [[ "$line" == *mCurrentFocus=Window\{* ]] || continue
     if [[ "$line" == *" $app/.MainActivity}" || "$line" == *" $app/$app.MainActivity}" ]]; then

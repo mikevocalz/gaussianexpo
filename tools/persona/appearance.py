@@ -42,3 +42,59 @@ def selfie_masks(photo, model_path):
         background = result.confidence_masks[0].numpy_view().reshape(photo.shape[:2])
         hair = result.confidence_masks[1].numpy_view().reshape(photo.shape[:2])
         return np.clip(1. - background, 0., 1.), np.clip(hair, 0., 1.)
+
+
+def correct_outliers(points, colors, eligible, radius=.003):
+    """Replace isolated projection specks only when neighboring samples agree."""
+    from scipy.spatial import cKDTree
+    result = colors.copy()
+    ids = np.flatnonzero(eligible)
+    if len(ids)<10:
+        return result
+    tree = cKDTree(points[ids])
+    for start in range(0,len(ids),32768):
+        slot = ids[start:start+32768]
+        distance, index = tree.query(points[slot], k=10)
+        neighbors = colors[ids[index[:,1:]]]
+        center = np.median(neighbors,axis=1)
+        spread = np.median(np.linalg.norm(neighbors-center[:,None],axis=2),axis=1)
+        isolated = (distance[:,-1]<radius) & (np.linalg.norm(colors[slot]-center,axis=1)>np.maximum(45,5*spread))
+        result[slot[isolated]] = center[isolated]
+    return result
+
+
+def scalp_transfer(colors, points, rgb, hair_confidence, visible):
+    """Use segmented crown evidence only on the upper scalp."""
+    alpha = smoothstep(1.647,1.699,points[:,1])*smoothstep(.60,.93,hair_confidence)
+    alpha *= visible
+    return colors+(rgb-colors)*alpha[:,None]
+
+
+def align_crown(projected, foreground):
+    """Correct vertical drift from an extreme pitch using the central hair silhouette."""
+    mid = int(np.median(projected[:,0]))
+    width = max(1, int(np.ptp(projected[:,0])*.18))
+    start,stop = max(mid-width,0), min(mid+width,foreground.shape[1])
+    if stop <= start:
+        raise ValueError('Crown lies outside the image')
+    band = foreground[:,start:stop]>.75
+    if not np.any(band):
+        raise ValueError('No crown detected')
+    top = np.median(np.argmax(band[:,band.any(0)],axis=0))
+    return float(np.clip(top-np.percentile(projected[:,1],1),-.12*len(foreground),.12*len(foreground)))
+
+
+def fill_scalp(points, colors, confidence, mask, measured, crown_rgb):
+    """Fill upper rear scalp gaps from the nearest confidently observed hair."""
+    from scipy.spatial import cKDTree
+    x,y,z=points.T
+    area = np.maximum(smoothstep(1.609,1.68,y)*(1-smoothstep(.044,.087,z)),smoothstep(1.548,1.60,y)*(1-smoothstep(-.017,.021,z)))
+    source = (confidence>.75) & mask & (y>1.635)
+    if source.sum()<32:
+        return colors
+    missing = (area>0) & ~source & ~measured
+    near = cKDTree(points[source]).query(points[missing],k=6)[1]
+    fill = crown_rgb[source][near].mean(axis=1)
+    out=colors.copy()
+    out[missing]+=(fill-out[missing])*area[missing,None]
+    return out

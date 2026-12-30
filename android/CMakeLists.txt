@@ -11,6 +11,7 @@ set_target_properties(gaussian_engine PROPERTIES IMPORTED_LOCATION "${ENGINE_LIB
 add_library(GaussianExpo SHARED
   src/main/cpp/EngineView.cpp
   src/main/cpp/OnLoad.cpp
+  ../cpp/HybridAvatar.cpp
   ../cpp/HybridGaussianScene.cpp
   ../cpp/HybridGnmRig.cpp
   ../cpp/HybridRigBinding.cpp

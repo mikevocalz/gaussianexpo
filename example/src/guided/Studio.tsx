@@ -16,7 +16,7 @@ function Preview() {
       if (useSession.getState().preview !== preview) return;
       const offset = (Math.floor((Date.now() - start) / 100) % 600) * 68;
       frame.set(preview.track.subarray(offset, offset + 68));
-      preview.rig.commitFrame({ expression: frame.buffer });
+      preview.avatar.rig.commitFrame({ expression: frame.buffer });
     }, 100);
     return () => clearInterval(id);
   }, [ready, preview]);
@@ -29,7 +29,7 @@ function Preview() {
       </Text>
       <GaussianView
         style={{ height: 350 }}
-        scene={preview?.scene}
+        scene={preview?.avatar.scene}
         onReady={() => set({ ready: true })}
         onError={(error) => set({ error: error.message, ready: false })}
       />

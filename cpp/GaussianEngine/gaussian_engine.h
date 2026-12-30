@@ -12,7 +12,7 @@
 /**
  * Changes when the ABI does. Callers compare it with their header.
  */
-#define GAUSSIAN_ABI_VERSION 6
+#define GAUSSIAN_ABI_VERSION 7
 
 /**
  * File formats. Values outside this list are errors.
@@ -60,6 +60,31 @@
 #define GAUSSIAN_REGION_RIGHT_HAND 2
 
 /**
+ * Bundle targets, as the keys of the manifest's `targets`. Values outside this list are errors.
+ */
+#define GAUSSIAN_TARGET_VISION_OS_27 0
+
+/**
+ * `androidXR`.
+ */
+#define GAUSSIAN_TARGET_ANDROID_XR 1
+
+/**
+ * `standalone`: a phone or tablet.
+ */
+#define GAUSSIAN_TARGET_STANDALONE 2
+
+/**
+ * The cloud of a bundle. Values outside this list are errors.
+ */
+#define GAUSSIAN_ASSET_SPLATS 0
+
+/**
+ * The rig of a bundle.
+ */
+#define GAUSSIAN_ASSET_RIG 1
+
+/**
  * Result of a call. On failure, `gaussian_last_error` starts with the status code in brackets,
  * for example `[E_FILE_INVALID] truncated file`.
  */
@@ -96,7 +121,41 @@ typedef enum GaussianStatus {
    * `E_REGION_UNAVAILABLE`: the bound rig has no vertices in the region.
    */
   GaussianStatus_RegionUnavailable = 7,
+  /**
+   * `E_MANIFEST_INVALID`: the bundle's manifest is not valid v1.
+   */
+  GaussianStatus_ManifestInvalid = 8,
+  /**
+   * `E_ASSET_READ`: an asset could not be read, or arrived with the wrong length.
+   */
+  GaussianStatus_AssetRead = 9,
+  /**
+   * `E_HASH_MISMATCH`: an asset's SHA-256 differs from the manifest.
+   */
+  GaussianStatus_HashMismatch = 10,
+  /**
+   * `E_CLOUD_TOO_LARGE`: the cloud has more splats than the target allows.
+   */
+  GaussianStatus_CloudTooLarge = 11,
+  /**
+   * `E_PROFILE_UNSUPPORTED`: the rig is neither Head v4 nor Body v4.
+   */
+  GaussianStatus_ProfileUnsupported = 12,
 } GaussianStatus;
+
+/**
+ * The GNM rig an avatar drives.
+ */
+typedef enum GaussianProfile {
+  /**
+   * 68 expressions and 4 joints.
+   */
+  GaussianProfile_HeadV4 = 0,
+  /**
+   * 383 expressions and 64 joints.
+   */
+  GaussianProfile_BodyV4 = 1,
+} GaussianProfile;
 
 /**
  * Result of `gaussian_view_render`.
@@ -124,6 +183,11 @@ typedef enum GaussianFrame {
    */
   GaussianFrame_Stopped = 4,
 } GaussianFrame;
+
+/**
+ * A bundle whose manifest passed for one target, waiting for its assets.
+ */
+typedef struct GaussianAvatarPlan GaussianAvatarPlan;
 
 /**
  * A scene shown in a native view.
@@ -193,6 +257,20 @@ typedef struct GaussianBinding {
 } GaussianBinding;
 
 /**
+ * One asset of a bundle to read from the app.
+ */
+typedef struct GaussianAsset {
+  /**
+   * The name in the bundle, such as `splats.ply`. Valid while the plan is.
+   */
+  const char *path;
+  /**
+   * The exact length to read.
+   */
+  uint32_t bytes;
+} GaussianAsset;
+
+/**
  * Array lengths that a rig expects.
  */
 typedef struct GaussianRigInfo {
@@ -209,6 +287,36 @@ typedef struct GaussianRigInfo {
    */
   uint32_t joint_count;
 } GaussianRigInfo;
+
+/**
+ * A loaded avatar: a scene and a rig, each released on its own, and their binding.
+ */
+typedef struct GaussianAvatar {
+  /**
+   * Release with `gaussian_scene_release`.
+   */
+  uint32_t scene;
+  /**
+   * Facts about the scene.
+   */
+  struct GaussianSceneInfo scene_info;
+  /**
+   * Release with `gaussian_rig_release`.
+   */
+  uint32_t rig;
+  /**
+   * Facts about the rig.
+   */
+  struct GaussianRigInfo rig_info;
+  /**
+   * The scene's binding to the rig.
+   */
+  struct GaussianBinding binding;
+  /**
+   * The rig's profile.
+   */
+  enum GaussianProfile profile;
+} GaussianAvatar;
 
 /**
  * One frame of rig parameters. A null pointer leaves that field at its last value.
@@ -329,6 +437,55 @@ enum GaussianStatus gaussian_scene_set_region_opacity(uint32_t scene,
                                                       uint64_t ticket,
                                                       uint32_t region,
                                                       float opacity);
+
+/**
+ * Checks a bundle's `manifest.json` and splat count for `target`, before any asset is read.
+ * Release the plan with `gaussian_avatar_plan_release`.
+ *
+ * `max_splat_count` may be null. Otherwise it lowers the target's cap; a higher value has no effect.
+ *
+ * # Safety
+ * `manifest` must be readable for `length` bytes. `max_splat_count` must be null or readable.
+ * `out_plan` must be writable.
+ */
+enum GaussianStatus gaussian_avatar_plan(const uint8_t *manifest,
+                                         size_t length,
+                                         uint32_t target,
+                                         const double *max_splat_count,
+                                         struct GaussianAvatarPlan **out_plan);
+
+/**
+ * Writes the name and length of one asset to read: `GAUSSIAN_ASSET_SPLATS` or `GAUSSIAN_ASSET_RIG`.
+ *
+ * # Safety
+ * `plan` must come from `gaussian_avatar_plan` and not be released. `out_asset` must be writable.
+ */
+enum GaussianStatus gaussian_avatar_plan_asset(const struct GaussianAvatarPlan *plan,
+                                               uint32_t asset,
+                                               struct GaussianAsset *out_asset);
+
+/**
+ * Verifies both assets against the manifest, decodes them and binds the scene to the rig.
+ * The plan stays valid and may be released at once.
+ *
+ * # Safety
+ * `plan` must come from `gaussian_avatar_plan` and not be released. `splats` and `rig` must be
+ * readable for their lengths. `out_avatar` must be writable.
+ */
+enum GaussianStatus gaussian_avatar_plan_load(const struct GaussianAvatarPlan *plan,
+                                              const uint8_t *splats,
+                                              size_t splats_length,
+                                              const uint8_t *rig,
+                                              size_t rig_length,
+                                              struct GaussianAvatar *out_avatar);
+
+/**
+ * Releases a plan. Null is ignored.
+ *
+ * # Safety
+ * `plan` must be null or come from `gaussian_avatar_plan`, and is not used again.
+ */
+void gaussian_avatar_plan_release(struct GaussianAvatarPlan *plan);
 
 /**
  * Reads a `.gnmpack` file into a new rig. Release it with `gaussian_rig_release`.

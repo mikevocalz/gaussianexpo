@@ -8,6 +8,7 @@
 #include <GaussianExpo/GaussianExpoAutolinking.hpp>
 #include <NitroModules/HybridClassRegistry.hpp>
 
+#include <GaussianExpo/HybridAvatarSpec.hpp>
 #include <GaussianExpo/HybridGaussianSceneSpec.hpp>
 #include <GaussianExpo/HybridGnmRigSpec.hpp>
 #include <GaussianExpo/private/HybridNativeGaussianViewSpecSwift.hpp>
@@ -18,6 +19,7 @@ namespace margelo::nitro::gaussianexpo {
     using namespace margelo::nitro;
     using namespace margelo::nitro::gaussianexpo;
 
+    HybridClassRegistry::registerHybridClass("gaussianexpo.Avatar", HybridAvatarSpec::Class::get());
     HybridClassRegistry::registerHybridClass("gaussianexpo.GaussianScene", HybridGaussianSceneSpec::Class::get());
     HybridClassRegistry::registerHybridClass("gaussianexpo.GnmRig", HybridGnmRigSpec::Class::get());
     HybridClassRegistry::registerHybridClass("gaussianexpo.NativeGaussianView", HybridNativeGaussianViewSpecSwift::Class::get());

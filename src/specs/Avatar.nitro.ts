@@ -1,0 +1,31 @@
+import { Android, Apple, type HybridObject } from 'react-native-nitro-modules';
+import type { GaussianScene } from './GaussianScene.nitro';
+import type { GnmRig } from './GnmRig.nitro';
+import type { RigBinding } from './RigBinding.nitro';
+import type { AvatarProfile } from './types/AvatarProfile';
+import type { BundleSource } from './types/BundleSource';
+import type { LoadAvatarOptions } from './types/LoadAvatarOptions';
+
+export * from '#nitro/Avatar';
+
+/**
+ * A verified, bound persona from one Avatar Bundle v1: a scene, its rig and their binding.
+ * Dispose it when the screen goes away; there is no cancellation for a pending load.
+ */
+@Apple({ language: 'c++', implementation: { include: '"HybridAvatar.hpp"', className: 'HybridAvatar' } })
+@Android({ language: 'c++', implementation: { include: '"HybridAvatar.hpp"', className: 'HybridAvatar' } })
+export declare class Avatar extends HybridObject {
+  /**
+   * Reads, hashes (SHA-256), budgets, decodes and binds a bundle. A failed load releases
+   * everything it created before rejecting.
+   * @throws `E_MANIFEST_INVALID`, `E_ASSET_READ`, `E_HASH_MISMATCH`, `E_CLOUD_TOO_LARGE`,
+   *   `E_PROFILE_UNSUPPORTED`, `E_FILE_INVALID` or `E_INVALID_ARGUMENT`.
+   */
+  static load(source: BundleSource, options: LoadAvatarOptions): Promise<Avatar>;
+
+  readonly profile: AvatarProfile;
+  /** Pass to {@linkcode GaussianView}. */
+  readonly scene: GaussianScene;
+  readonly rig: GnmRig;
+  readonly binding: RigBinding;
+}

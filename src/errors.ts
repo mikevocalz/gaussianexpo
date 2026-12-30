@@ -6,6 +6,11 @@ const CODES = [
   'E_INTERNAL',
   'E_BINDING_STALE',
   'E_REGION_UNAVAILABLE',
+  'E_MANIFEST_INVALID',
+  'E_ASSET_READ',
+  'E_HASH_MISMATCH',
+  'E_CLOUD_TOO_LARGE',
+  'E_PROFILE_UNSUPPORTED',
 ] as const;
 
 /**
@@ -19,6 +24,11 @@ const CODES = [
  * - `E_INTERNAL`: the engine hit a bug. Report the message.
  * - `E_BINDING_STALE`: a newer bind replaced the binding, or the rig's identity changed. Bind again.
  * - `E_REGION_UNAVAILABLE`: the bound rig has no such region.
+ * - `E_MANIFEST_INVALID`: the bundle's `manifest.json` is not valid Avatar Bundle v1. The message names the field.
+ * - `E_ASSET_READ`: `BundleSource.read` rejected, or delivered a different length than it was asked for.
+ * - `E_HASH_MISMATCH`: an asset's SHA-256 differs from the manifest.
+ * - `E_CLOUD_TOO_LARGE`: the cloud has more splats than the target or `maxSplatCount` allows.
+ * - `E_PROFILE_UNSUPPORTED`: the rig is neither Head v4 nor Body v4.
  */
 export type GaussianErrorCode = (typeof CODES)[number];
 

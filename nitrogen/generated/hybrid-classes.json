@@ -1,6 +1,22 @@
 {
   "version": 2,
   "classes": {
+    "Avatar": {
+      "android": {
+        "implementation": {
+          "className": "HybridAvatar",
+          "include": "\"HybridAvatar.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridAvatar",
+          "include": "\"HybridAvatar.hpp\""
+        },
+        "language": "c++"
+      }
+    },
     "GaussianScene": {
       "android": {
         "implementation": {

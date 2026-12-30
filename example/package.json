@@ -11,7 +11,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@noble/hashes": "2.5.1",
     "expo": "59.0.7",
     "expo-asset": "~59.0.2",
     "expo-file-system": "~59.0.3",

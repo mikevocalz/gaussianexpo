@@ -13,6 +13,7 @@ target_include_directories(GaussianExpo PRIVATE
 )
 target_sources(GaussianExpo PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/GaussianExpoOnLoad.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridAvatarSpecClass.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridGaussianSceneSpecClass.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridGnmRigSpecClass.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridRigBindingSpecClass.cpp"
@@ -24,9 +25,12 @@ target_sources(GaussianExpo PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/views/HybridNativeGaussianViewComponent.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/views/JHybridNativeGaussianViewStateUpdater.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/Alignment.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/BundleSource.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridAvatarSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridGaussianSceneSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridGnmRigSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridRigBindingSpec.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/LoadAvatarOptions.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/LoadOptions.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/Quaternion.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/RigFrame.cpp"

@@ -145,6 +145,11 @@ impl Scene {
     }
 
     /// Takes the next ticket and notes the rig's identity before its rest pose is read.
+    #[cfg(test)]
+    pub(crate) fn is_attached_to(&self, rig: &Arc<Rig>) -> bool {
+        self.state().attachment.as_ref().is_some_and(|attachment| Arc::ptr_eq(&attachment.rig, rig))
+    }
+
     pub(crate) fn request(&self, rig: &Rig) -> BindRequest {
         let identity_version = rig.identity_version();
         BindRequest { ticket: self.requested.fetch_add(1, Ordering::AcqRel) + 1, identity_version }

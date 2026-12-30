@@ -7,6 +7,7 @@ constexpr GaussianExpoSplatApi kApi{
     .abi_version = GAUSSIAN_ABI_VERSION,
     .create = gaussian_export_create,
     .write = gaussian_export_write,
+    .expression = gaussian_export_expression,
     .invalidate = gaussian_export_invalidate,
     .destroy = gaussian_export_destroy,
     .last_error = gaussian_last_error,

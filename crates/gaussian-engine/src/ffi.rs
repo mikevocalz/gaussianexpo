@@ -679,6 +679,36 @@ pub unsafe extern "C" fn gaussian_export_write(
     })
 }
 
+/// Copies the bound rig's expression coefficients, after its driver solved, for a renderer that
+/// deforms the splats itself. On `head-v4` they are the 68 `OpenXR` face channels in order.
+/// `out_count` receives how many were copied. Fails with `E_INVALID_ARGUMENT` when the scene is
+/// unbound or `capacity` is too small, writing nothing.
+///
+/// # Safety
+/// `handle` must be a live export. `out` must be writable for `capacity` floats. `out_count` must
+/// be writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_export_expression(
+    handle: *const GaussianSplatExport,
+    out: *mut f32,
+    capacity: usize,
+    out_count: *mut u32,
+) -> GaussianStatus {
+    status(|| {
+        // SAFETY: guaranteed by the caller.
+        let export = &unsafe { handle.as_ref() }.ok_or("export is null")?.0;
+        if out.is_null() || !out.is_aligned() {
+            return Err(invalid("out is null or misaligned"));
+        }
+        // SAFETY: guaranteed by the caller.
+        let out = unsafe { std::slice::from_raw_parts_mut(out, capacity) };
+        let count = export.expression(out).map_err(invalid)?;
+        // SAFETY: guaranteed by the caller.
+        unsafe { out_count.write(u32::try_from(count).map_err(invalid)?) };
+        Ok(())
+    })
+}
+
 /// Makes the next `gaussian_export_write` fill the buffer even if nothing changed.
 ///
 /// # Safety

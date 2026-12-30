@@ -178,7 +178,7 @@ fn an_export_writes_world_splats_and_keeps_its_scene_alive() {
     assert_eq!(write(export, &mut out, full - 1, &mut written), GaussianStatus::InvalidArgument);
     assert_eq!(
         last_error(),
-        format!("[E_INVALID_ARGUMENT] the output holds {} splats but the scene has {count}", count - 1)
+        format!("[E_INVALID_ARGUMENT] the output holds {} values but needs {count}", count - 1)
     );
     // SAFETY: a null export is an error, not a crash.
     let status = unsafe {

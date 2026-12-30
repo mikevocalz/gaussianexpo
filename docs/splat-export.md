@@ -60,6 +60,20 @@ api->destroy(handle);
 - **Threads.** Use one export from one thread at a time. Exports of different scenes, or several exports of one scene, may run on different threads.
 - **Errors.** Every function returns a `GaussianStatus` and leaves a coded message in `last_error` for the calling thread. A failed write writes nothing.
 
+## Expression only
+
+A renderer that deforms splats on the GPU itself, for example from a baked per-splat expression basis, needs only the driver's solved weights, not every splat. `expression` copies the bound rig's expression coefficients after the driver solved: tracked channels first, then speech, then idle blinks and eye movement.
+
+```cpp
+float weights[68];
+uint32_t count = 0;
+if (api->expression(handle, weights, 68, &count) == GaussianStatus_Ok) {
+  uploadExpression(weights, count); // a few hundred bytes a frame
+}
+```
+
+On `head-v4` the weights are the 68 OpenXR face channels in order. An unbound scene, or a buffer shorter than the rig's expression, fails with `E_INVALID_ARGUMENT` and writes nothing. Joint rotations (head turn, arms and hands) are not part of this. Use `write` when the persona's head or body must move.
+
 ## Placement
 
 `GaussianWorldPlacement` puts the scene's origin at `position`, turned by the unit quaternion `rotation` (x, y, z, w) and scaled uniformly by `scale`. Engine space and world space are both +Y up and +Z back, in metres, as in OpenGL and Viro. A bound persona faces +Z in engine space, so the identity rotation turns it toward a viewer standing on +Z. A null placement leaves the splats in engine space.

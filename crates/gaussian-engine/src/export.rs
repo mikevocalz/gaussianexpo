@@ -48,12 +48,15 @@ pub enum ExportError {
     /// The placement is not finite, its scale is not positive or its rotation is not a unit quaternion.
     #[error("the placement needs finite values, a positive scale and a unit rotation")]
     Placement,
-    /// The output holds fewer splats than the scene.
-    #[error("the output holds {capacity} splats but the scene has {needed}")]
+    /// The scene is not attached to a rig, so it has no expression.
+    #[error("the scene is not bound to a rig")]
+    Unbound,
+    /// The output holds fewer values than it needs.
+    #[error("the output holds {capacity} values but needs {needed}")]
     TooSmall {
-        /// Splats the output holds.
+        /// Values the output holds.
         capacity: usize,
-        /// Splats in the scene.
+        /// Values it needs.
         needed: usize,
     },
 }
@@ -117,6 +120,24 @@ impl SplatExport {
             *written = Some((stamp, *placement));
             true
         }))
+    }
+
+    /// Copies the bound rig's expression coefficients, after its driver solved, into `out`, for a
+    /// renderer that deforms the splats itself. Returns how many it copied. On `head-v4` they are
+    /// the 68 `OpenXR` face channels in order.
+    ///
+    /// # Errors
+    /// Returns an error, and writes nothing, when the scene is unbound or `out` is too small.
+    pub fn expression(&self, out: &mut [f32]) -> Result<usize, ExportError> {
+        self.scene.pose(|_, posed| {
+            let expression = posed.expression().ok_or(ExportError::Unbound)?;
+            let capacity = out.len();
+            let target = out
+                .get_mut(..expression.len())
+                .ok_or(ExportError::TooSmall { capacity, needed: expression.len() })?;
+            target.copy_from_slice(expression);
+            Ok(expression.len())
+        })
     }
 }
 
@@ -273,6 +294,26 @@ mod tests {
             export.write(&WorldPlacement::default(), &mut short),
             Err(ExportError::TooSmall { capacity: needed - 1, needed })
         );
+    }
+
+    #[test]
+    fn the_solved_expression_is_copied() {
+        let (scene, rig, _) = bound();
+        let export = SplatExport::new(scene);
+        let mut out = [9.0; 3];
+        assert_eq!(export.expression(&mut out), Ok(1));
+        assert_eq!(out[0].to_bits(), 0.0f32.to_bits());
+        assert_eq!(out[1].to_bits(), 9.0f32.to_bits(), "values past the expression are untouched");
+        rig.commit_frame(Frame { expression: Some(&[0.25]), rotations: None, translation: None }).unwrap();
+        assert_eq!(export.expression(&mut out), Ok(1));
+        assert!((out[0] - 0.25).abs() < 1e-6);
+        assert_eq!(export.expression(&mut []), Err(ExportError::TooSmall { capacity: 0, needed: 1 }));
+    }
+
+    #[test]
+    fn an_unbound_scene_has_no_expression() {
+        let (export, _) = export();
+        assert_eq!(export.expression(&mut [0.0; 4]), Err(ExportError::Unbound));
     }
 
     #[test]

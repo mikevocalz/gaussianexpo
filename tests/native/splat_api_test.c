@@ -66,6 +66,12 @@ int main(int argc, char** argv) {
       strncmp(api->last_error(), "[E_INVALID_ARGUMENT]", 20) != 0) {
     fail("a short buffer was accepted");
   }
+  float expression[68];
+  uint32_t channels = 0;
+  if (api->expression(handle, expression, 68, &channels) != GaussianStatus_InvalidArgument ||
+      strstr(api->last_error(), "not bound to a rig") == NULL) {
+    fail("an unbound scene reported an expression");
+  }
   api->invalidate(handle);
   if (api->write(handle, NULL, out, count, &written) != GaussianStatus_Ok || !written) {
     fail(api->last_error());

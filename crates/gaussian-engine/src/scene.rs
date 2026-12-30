@@ -110,6 +110,12 @@ impl Posed<'_> {
         self.bound.is_some()
     }
 
+    /// The bound rig's expression coefficients after its driver solved, or `None` if unbound.
+    #[must_use]
+    pub fn expression(&self) -> Option<&[f32]> {
+        self.bound.map(|(_, pose, _)| pose.state.expression())
+    }
+
     /// Every splat in cloud order: on the posed rig if bound, else as decoded.
     pub fn splats(&self) -> Box<dyn ExactSizeIterator<Item = PosedSplat> + '_> {
         let decoded = |splat: &gaussian_core::GaussianSplat| PosedSplat {

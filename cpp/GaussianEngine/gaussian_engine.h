@@ -722,6 +722,21 @@ enum GaussianStatus gaussian_export_write(struct GaussianSplatExport *handle,
                                           bool *out_written);
 
 /**
+ * Copies the bound rig's expression coefficients, after its driver solved, for a renderer that
+ * deforms the splats itself. On `head-v4` they are the 68 `OpenXR` face channels in order.
+ * `out_count` receives how many were copied. Fails with `E_INVALID_ARGUMENT` when the scene is
+ * unbound or `capacity` is too small, writing nothing.
+ *
+ * # Safety
+ * `handle` must be a live export. `out` must be writable for `capacity` floats. `out_count` must
+ * be writable.
+ */
+enum GaussianStatus gaussian_export_expression(const struct GaussianSplatExport *handle,
+                                               float *out,
+                                               size_t capacity,
+                                               uint32_t *out_count);
+
+/**
  * Makes the next `gaussian_export_write` fill the buffer even if nothing changed.
  *
  * # Safety

@@ -35,6 +35,9 @@ typedef struct GaussianExpoSplatApi {
   /** `gaussian_export_write`. */
   enum GaussianStatus (*write)(struct GaussianSplatExport* handle, const struct GaussianWorldPlacement* placement,
                                struct GaussianWorldSplat* out, size_t capacity, bool* out_written);
+  /** `gaussian_export_expression`: the solved expression, for a renderer that deforms splats itself. */
+  enum GaussianStatus (*expression)(const struct GaussianSplatExport* handle, float* out, size_t capacity,
+                                    uint32_t* out_count);
   /** `gaussian_export_invalidate`. */
   void (*invalidate)(struct GaussianSplatExport* handle);
   /** `gaussian_export_destroy`. */

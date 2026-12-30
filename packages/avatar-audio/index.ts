@@ -147,3 +147,73 @@ export function expressionTrack(
   }
   return { tick, stop };
 }
+
+/** Structural subset of ViroColocationPeer. The sender publishes its head position. */
+export interface VoicePeer {
+  peerId: string;
+  position: [number, number, number];
+  localized: boolean;
+  timestampMs: number;
+}
+
+/** One dedicated mono React Native Audio API source per remote room member.
+ * Pass the full Viro peer snapshot on changes, and again when the anchor changes.
+ * The host sets the world listener from the local headset with setListener.
+ */
+export function attachColocatedVoice(
+  source: AudioNode,
+  peerId: string,
+  localPeerId: string,
+  toWorld: (position: VoicePeer['position']) => XYZ | null,
+) {
+  if (!peerId || !localPeerId || peerId === localPeerId) throw new Error('Expected a remote peer');
+  const ctx = source.context;
+  const gate = ctx.createGain();
+  gate.gain.value = 0;
+  const mouth = attachMouth(gate, [0, 0, -1]);
+  source.connect(gate);
+  let last = -Infinity;
+  let position: VoicePeer['position'] | undefined;
+  let active = true;
+  let audible = false;
+  function enable(on: boolean) {
+    if (on !== audible) {
+      smooth(gate.gain, on ? 1 : 0, ctx.currentTime);
+      audible = on;
+    }
+    return on;
+  }
+  return {
+    update(peers: readonly VoicePeer[]) {
+      if (!active) return false;
+      const peer = peers.find(p => p.peerId === peerId);
+      if (!peer) {
+        last = -Infinity;
+        position = undefined;
+        return enable(false);
+      }
+      // Only compare timestamps within this peer's session, never with the listener clock.
+      if (!Number.isFinite(peer.timestampMs)) return enable(false);
+      if (peer.timestampMs < last) return audible;
+      if (!peer.localized || peer.position.length !== 3 || !peer.position.every(Number.isFinite)) {
+        last = peer.timestampMs;
+        position = undefined;
+        return enable(false);
+      }
+      if (!position || peer.timestampMs > last) {
+        position = [...peer.position];
+        last = peer.timestampMs;
+      }
+      const world = toWorld(position);
+      if (!world || world.length !== 3 || !world.every(Number.isFinite)) return enable(false);
+      mouth.move(...world);
+      return enable(true);
+    },
+    dispose() {
+      if (!active) return;
+      active = false;
+      source.disconnect(gate);
+      mouth.dispose();
+    },
+  };
+}

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Add [colocated voice and optional ACE speech baking](docs/COLOCATED_SPEECH.md) for OpenXR Head v4.
 
 - Added the [experimental portrait sidecar](docs/SIDECAR.md), CPU shape tests, refresh state and an explicit synthetic fixture. Trained weights are external.
 - Added [Avatar Bundle v1](docs/AVATAR_BUNDLE.md), generated TypeScript and serde types, verified ingestion over Nitro, and a synthetic offscreen parity fixture.

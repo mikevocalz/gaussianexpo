@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {attachHeadphones, attachMouth, setListener} from './index.ts';
+import {attachHeadphones, attachMouth, setListener, attachColocatedVoice} from './index.ts';
 
 function scene() {
   const calls = [];
@@ -11,7 +11,7 @@ function scene() {
     currentTime: 2, sampleRate: 48000, destination: {},
     listener: Object.fromEntries('positionX positionY positionZ forwardX forwardY forwardZ upX upY upZ'.split(' ').map(k=>[k,param()])),
     createPanner(options){calls.push(options);return {...node(), positionX:param(),positionY:param(),positionZ:param()}},
-    createGain(){const gain=param();gains.push(gain);return {...node(),gain}},
+    createGain(){const gain=param();gains.push(gain);return {...node(),gain,context}},
     createConvolver: node,
   };
   return {source:{...node(),context},context,calls,gains};
@@ -79,4 +79,40 @@ test('Nitro expression playback follows audio clock, skips stale frames and rele
   track.stop();
   assert.equal(calls.length,3);
   assert.ok(new Float32Array(calls[2]).every(v=>v===0));
+});
+
+test('Viro positions drive only the matching mono source in listener world space', () => {
+  const {source, context, gains} = scene();
+  const peer = (x, timestampMs) => ({peerId:'remote', localized:true, position:[x,1,-2], timestampMs});
+  assert.throws(() => attachColocatedVoice(source,'local','local',p=>p));
+  let origin = 1;
+  const route = attachColocatedVoice(source,'remote','local',([x,y,z]) =>
+    origin === null ? null : [x+origin,y,z]);
+  const panner = source.dest.dest;
+  assert.equal(gains[0].value,0);
+  const listener = context.listener;
+  const lateral = () => -(panner.positionX.value-listener.positionX.value)*listener.forwardZ.value;
+  setListener(context,[1,1,0],[0,0,-1],[0,1,0]);
+  assert.ok(route.update([{...peer(8,99),peerId:'other'},peer(-2,1)]));
+  assert.equal(lateral(),-2);
+  route.update([peer(2,2)]);
+  assert.equal(lateral(),2);
+  route.update([peer(-3,1)]);
+  assert.equal(lateral(),2);
+  setListener(context,[1,1,0],[0,0,1],[0,1,0]);
+  assert.equal(lateral(),-2);
+  origin = 4;
+  route.update([peer(2,2)]);
+  assert.equal(panner.positionX.value,6);
+  origin = null;
+  assert.equal(route.update([peer(2,2)]),false);
+  origin = 1;
+  assert.equal(route.update([{...peer(2,3),localized:false}]),false);
+  assert.equal(gains[0].value,0);
+  assert.equal(route.update([]),false);
+  assert.ok(route.update([peer(2,1)]));
+  route.dispose();
+  route.dispose();
+  assert.equal(source.dest,null);
+  assert.equal(route.update([peer(3,2)]),false);
 });

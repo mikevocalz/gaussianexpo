@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.1
+
+First prerelease. The tag publishes a prebuilt package on GitHub; see [installation](docs/installation.md#consuming-from-another-app).
 
 ### Added
 - `npm run bench` times the per-frame work of a bound persona at the bundle policy's caps of 150k, 300k and 400k splats: rig evaluation, splat binding, placement on the posed mesh and depth sorting. It uses the real GNM pack and needs no benchmark dependency.

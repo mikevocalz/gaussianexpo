@@ -1,0 +1,95 @@
+name: Release
+
+# A version tag builds every native library, packs the package and attaches the tarball to a
+# GitHub prerelease. Running it by hand does the same without publishing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android libraries
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+      - run: npm run build:android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-libs
+          path: android/libs
+          if-no-files-found: error
+
+  apple:
+    name: Apple framework
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: npm run build:apple
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apple-framework
+          path: GaussianEngine.xcframework
+          if-no-files-found: error
+
+  package:
+    name: Pack and publish
+    needs: [android, apple]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v7
+        with:
+          name: android-libs
+          path: android/libs
+      - uses: actions/download-artifact@v7
+        with:
+          name: apple-framework
+          path: GaussianEngine.xcframework
+      - name: Check that the tag names the package version
+        if: github.ref_type == 'tag'
+        run: test "${GITHUB_REF_NAME}" = "v$(node -p 'require("./package.json").version')"
+      - run: npm ci
+      - name: Pack
+        id: pack
+        run: |
+          tarball=$(npm pack --silent | tail -1)
+          tar -tzf "$tarball" > "$RUNNER_TEMP/contents.txt"
+          for file in GaussianEngine.xcframework/Info.plist android/libs/{arm64-v8a,armeabi-v7a,x86_64,x86}/libgaussian_engine.a \
+            cpp/GaussianExpoSplatApi.h cpp/GaussianEngine/gaussian_engine.h lib/index.js lib/index.d.ts; do
+            grep -qx "package/$file" "$RUNNER_TEMP/contents.txt" || { echo "missing $file" >&2; exit 1; }
+          done
+          sha256sum "$tarball" > "$tarball.sha256"
+          echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: ${{ steps.pack.outputs.tarball }}*
+      - name: Publish the prerelease
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$TARBALL" "$TARBALL.sha256" --prerelease --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Prebuilt package with the Apple framework and all four Android libraries. Install it with \`npm install https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${TARBALL}\`. See CHANGELOG.md."

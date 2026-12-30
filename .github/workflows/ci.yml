@@ -76,6 +76,12 @@ jobs:
       - run: npm run build
       - run: npm ci --ignore-scripts && npm test
         working-directory: packages/avatar-audio
+      - name: Verify TypeGPU avatar preparation
+        working-directory: packages/avatar-gpu
+        run: |
+          sudo apt-get update && sudo apt-get install --yes mesa-vulkan-drivers
+          npm ci --ignore-scripts
+          REQUIRE_GPU=1 npm test
       - run: npm ci && npm run typecheck
         working-directory: example
 

@@ -114,7 +114,7 @@ export function Capture() {
     {stage === 'failed' && <>
       <Text accessibilityRole="header" style={type.title}>That didn't work</Text>
       <Text style={type.body}>{FIT_FAILED}</Text>
-      <Action title="Try again" busy={busy} onPress={() => void run(submit, "Couldn't send your photos. Try again.")} />
+      <Action title="Try again" hint="Asks again before sending the photos" disabled={busy} onPress={() => update({ stage: 'consent' })} />
       <Action variant="secondary" title="Choose different photos" disabled={busy} onPress={startOver} />
     </>}
 

@@ -19,7 +19,7 @@ This records phase 6 of the API redesign for `example/`. The design skills liste
 | | Consent | Photo count, receiver origin, deletion and retention terms, Send for fitting and Don't send at equal size | Uploading, or back to the library |
 | Upload | Uploading | "Step 1 of 2", Sending photos, busy indicator | Fitting, or Consent with an error |
 | Fit | Fitting | "Step 2 of 2", Building your persona, busy indicator | Review, Failed, or Consent with an error |
-| | Failed | Plain explanation, Try again, Choose different photos, Cancel | Uploading, Choose, library |
+| | Failed | Plain explanation, Try again, Choose different photos, Cancel | Consent (photos are only re-sent after confirming again), Choose, library |
 | Review | Review | Preview image, who can open it, Save, Retake photos, Delete | Library |
 | Library | List | One card per persona with Open and Delete; Delete asks first | Viewer, Deleting |
 | | Empty | "No saved personas yet." | Capture |

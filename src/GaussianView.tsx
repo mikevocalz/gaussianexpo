@@ -12,7 +12,8 @@ export interface GaussianViewProps extends Pick<ViewProps, 'style' | 'testID'> {
   onReady?: () => void;
   /**
    * Called when the scene or camera cannot be used, or when the GPU fails.
-   * Read the cause with `getGaussianErrorCode(error)`; `E_GPU_LOST` leaves the view blank.
+   * Read the cause with `getGaussianErrorCode(error)`. The view recovers from one GPU failure by
+   * itself; `E_GPU_LOST` means that failed too, and the view stays blank until `scene` changes.
    */
   onError?: (error: Error) => void;
 }

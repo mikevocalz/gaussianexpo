@@ -12,7 +12,8 @@ const CODES = [
  * - `E_INVALID_ARGUMENT`: a value was the wrong length, out of range or not finite.
  * - `E_FILE_INVALID`: a splat or rig file could not be decoded.
  * - `E_RELEASED`: the scene or rig was already released.
- * - `E_GPU_LOST`: the GPU could not be opened or stopped working. The view stays blank.
+ * - `E_GPU_LOST`: the GPU could not be opened, or failed again right after the view recreated it.
+ *   The view stays blank until its scene changes.
  * - `E_INTERNAL`: the engine hit a bug. Report the message.
  */
 export type GaussianErrorCode = (typeof CODES)[number];

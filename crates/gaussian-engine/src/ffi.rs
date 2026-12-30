@@ -20,9 +20,10 @@ use gaussian_core::{
 };
 use gaussian_gnm::{Alignment, ParameterError, Region};
 use gaussian_io::Format;
+use gaussian_render::RenderError;
 
 /// Changes when the ABI does. Callers compare it with their header.
-pub const GAUSSIAN_ABI_VERSION: u32 = 4;
+pub const GAUSSIAN_ABI_VERSION: u32 = 5;
 
 static SCENES: Registry<Scene> = Registry::new();
 static RIGS: Registry<Rig> = Registry::new();
@@ -98,10 +99,13 @@ pub enum GaussianFrame {
     Presented = 0,
     /// Nothing changed since the last frame.
     Unchanged = 1,
-    /// No drawable was ready. Call again on the next frame.
+    /// No drawable was ready, or the GPU was just recreated. Call again on the next frame.
     Skipped = 2,
-    /// The GPU failed. Destroy the view and create it again.
+    /// The GPU failed twice in a row. Report `gaussian_last_error` (`E_GPU_LOST`) once. The view
+    /// then returns `Stopped` until `gaussian_view_set_scene` is called.
     Failed = 3,
+    /// Nothing is drawn after a failure. Keep calling; it costs nothing.
+    Stopped = 4,
 }
 
 /// File formats. Values outside this list are errors.
@@ -235,6 +239,15 @@ fn release(body: impl FnOnce()) {
 
 fn status(body: impl FnOnce() -> Result<(), Failure>) -> GaussianStatus {
     guard(body).err().unwrap_or(GaussianStatus::Ok)
+}
+
+/// A scene too large for the GPU is the caller's to fix. Every other render error is a lost GPU.
+fn render_failure(error: RenderError) -> Failure {
+    let status = match error {
+        RenderError::TooManySplats { .. } => GaussianStatus::InvalidArgument,
+        _ => GaussianStatus::GpuLost,
+    };
+    Failure::new(status, error)
 }
 
 fn invalid(error: impl Display) -> Failure {
@@ -496,18 +509,20 @@ mod create {
 
     use gaussian_render::{RenderError, SurfaceRenderer};
 
-    use super::{Failure, GaussianStatus, GaussianView, guard};
+    use super::{GaussianView, guard, render_failure};
     use crate::View;
 
-    fn create_view(
+    /// # Safety
+    /// `open` must be safe to call with `target` until the view is destroyed.
+    unsafe fn create_view(
         target: *mut c_void,
-        open: impl FnOnce(NonNull<c_void>) -> Result<SurfaceRenderer, RenderError>,
+        open: unsafe fn(NonNull<c_void>) -> Result<SurfaceRenderer, RenderError>,
     ) -> *mut GaussianView {
         guard(|| {
             let target = NonNull::new(target).ok_or("target is null")?;
-            let renderer = open(target).map_err(|error| Failure::new(GaussianStatus::GpuLost, error))?;
-            let view = GaussianView(View::new(renderer));
-            Ok(Box::into_raw(Box::new(view)))
+            // SAFETY: guaranteed by the caller of `create_view`.
+            let view = View::new(Box::new(move || unsafe { open(target) })).map_err(render_failure)?;
+            Ok(Box::into_raw(Box::new(GaussianView(view))))
         })
         .unwrap_or(std::ptr::null_mut())
     }
@@ -520,7 +535,7 @@ mod create {
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn gaussian_view_create_metal(layer: *mut c_void) -> *mut GaussianView {
         // SAFETY: guaranteed by the caller.
-        create_view(layer, |layer| unsafe { SurfaceRenderer::from_metal_layer(layer) })
+        unsafe { create_view(layer, SurfaceRenderer::from_metal_layer) }
     }
 
     /// Creates a view that draws into an `ANativeWindow`. Returns null on failure.
@@ -531,7 +546,7 @@ mod create {
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn gaussian_view_create_android(window: *mut c_void) -> *mut GaussianView {
         // SAFETY: guaranteed by the caller.
-        create_view(window, |window| unsafe { SurfaceRenderer::from_android_window(window) })
+        unsafe { create_view(window, SurfaceRenderer::from_android_window) }
     }
 }
 
@@ -582,7 +597,7 @@ pub unsafe extern "C" fn gaussian_view_resize(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gaussian_view_set_scene(view: *mut GaussianView, scene: u32) -> GaussianStatus {
     let set = |view: &mut View| {
-        view.set_scene(if scene == 0 { None } else { Some(self::scene(scene)?) }).map_err(invalid)
+        view.set_scene(if scene == 0 { None } else { Some(self::scene(scene)?) }).map_err(render_failure)
     };
     // SAFETY: guaranteed by the caller.
     unsafe { with_view(view, set) }
@@ -646,11 +661,12 @@ pub unsafe extern "C" fn gaussian_view_render(view: *mut GaussianView) -> Gaussi
     guard(|| {
         // SAFETY: guaranteed by the caller.
         let view = unsafe { view.as_mut() }.ok_or("view is null")?;
-        let outcome = view.0.render().map_err(|error| Failure::new(GaussianStatus::GpuLost, error))?;
+        let outcome = view.0.render().map_err(render_failure)?;
         Ok(match outcome {
             RenderOutcome::Presented => GaussianFrame::Presented,
             RenderOutcome::Unchanged => GaussianFrame::Unchanged,
             RenderOutcome::Skipped => GaussianFrame::Skipped,
+            RenderOutcome::Stopped => GaussianFrame::Stopped,
         })
     })
     .unwrap_or(GaussianFrame::Failed)

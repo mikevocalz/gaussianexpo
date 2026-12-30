@@ -52,13 +52,52 @@ pub enum RenderOutcome {
     Presented,
     /// Nothing changed since the last frame.
     Unchanged,
-    /// No drawable was ready. The frame is still pending.
+    /// No drawable was ready, or the GPU was just recreated. The frame is still pending.
     Skipped,
+    /// The GPU was lost and could not be recreated. Nothing is drawn until the scene changes.
+    Stopped,
 }
+
+/// What to do after a GPU failure.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Step {
+    /// Open a new surface on the same target.
+    Recreate,
+    /// Stop drawing and report the failure.
+    Stop,
+}
+
+/// Recreates the GPU once per failure. Another failure before a frame is presented stops the view
+/// until the scene changes.
+#[derive(Debug, Default)]
+struct Recovery {
+    recreated: bool,
+}
+
+impl Recovery {
+    fn failed(&mut self) -> Step {
+        if std::mem::replace(&mut self.recreated, true) { Step::Stop } else { Step::Recreate }
+    }
+
+    fn presented(&mut self) {
+        self.recreated = false;
+    }
+
+    fn scene_changed(&mut self) {
+        self.recreated = false;
+    }
+}
+
+/// Opens a surface on the view's native target. Called again to recover from a lost GPU.
+pub type OpenSurface = Box<dyn FnMut() -> Result<SurfaceRenderer, RenderError>>;
 
 /// A scene shown in a native view.
 pub struct View {
-    surface: SurfaceRenderer,
+    open: OpenSurface,
+    /// `None` while stopped after a lost GPU.
+    surface: Option<SurfaceRenderer>,
+    recovery: Recovery,
+    size: [u32; 2],
     sync: SceneSync,
     scene: Option<Arc<Scene>>,
     lens: Option<Lens>,
@@ -67,36 +106,67 @@ pub struct View {
 }
 
 impl View {
-    /// Shows nothing until a scene is set.
-    #[must_use]
-    pub fn new(surface: SurfaceRenderer) -> Self {
-        Self {
-            surface,
+    /// Opens a surface with `open`, which is kept to recover from a lost GPU. Shows nothing until
+    /// a scene is set.
+    ///
+    /// # Errors
+    /// Returns the error from `open`.
+    pub fn new(mut open: OpenSurface) -> Result<Self, RenderError> {
+        let surface = open()?;
+        Ok(Self {
+            size: surface.size(),
+            open,
+            surface: Some(surface),
+            recovery: Recovery::default(),
             sync: SceneSync::default(),
             scene: None,
             lens: None,
             background: Vec4::ZERO,
             dirty: true,
-        }
+        })
     }
 
     /// Sets the drawable size in pixels.
     pub fn resize(&mut self, width: u32, height: u32) {
-        let size = self.surface.size();
-        self.surface.resize(width, height);
-        self.dirty |= size != self.surface.size();
+        let Some(surface) = &mut self.surface else {
+            self.size = [width, height];
+            return;
+        };
+        surface.resize(width, height);
+        self.dirty |= self.size != surface.size();
+        self.size = surface.size();
     }
 
-    /// Sets or clears the scene.
+    /// Sets or clears the scene. A stopped view first tries to open a new surface.
     ///
     /// # Errors
-    /// Returns an error if the new scene cannot fit on this GPU; the current scene stays active.
+    /// Returns an error if the new scene cannot fit on this GPU, or a stopped view still cannot open
+    /// one. The current scene stays active.
     pub fn set_scene(&mut self, scene: Option<Arc<Scene>>) -> Result<(), RenderError> {
-        if let Some(scene) = &scene {
-            self.surface.renderer().validate_cloud_size(scene.cloud().len())?;
+        if self.surface.is_none() {
+            self.recovery.scene_changed();
+            self.reopen()?;
+        }
+        if let (Some(scene), Some(surface)) = (&scene, &mut self.surface) {
+            surface.renderer().validate_cloud_size(scene.cloud().len())?;
         }
         self.dirty = true;
         self.scene = scene;
+        Ok(())
+    }
+
+    /// Replaces the surface, keeping the scene, camera, background and size.
+    fn reopen(&mut self) -> Result<(), RenderError> {
+        self.surface = None;
+        let mut surface = (self.open)()?;
+        let [width, height] = self.size;
+        surface.resize(width, height);
+        if let Some(scene) = &self.scene {
+            surface.renderer().validate_cloud_size(scene.cloud().len())?;
+        }
+        self.sync = SceneSync::default();
+        self.dirty = true;
+        self.surface = Some(surface);
         Ok(())
     }
 
@@ -112,24 +182,48 @@ impl View {
         self.background = background;
     }
 
-    /// Draws a frame if anything changed.
+    /// Draws a frame if anything changed. When the GPU fails, opens a new surface once and returns
+    /// [`RenderOutcome::Skipped`].
     ///
     /// # Errors
-    /// Returns an error when the GPU fails. The view must then be recreated.
+    /// Returns the GPU error if recreating fails too, or the new surface fails before presenting a
+    /// frame. The view then returns [`RenderOutcome::Stopped`] until the scene changes.
     pub fn render(&mut self) -> Result<RenderOutcome, RenderError> {
+        if self.surface.is_none() {
+            return Ok(RenderOutcome::Stopped);
+        }
+        match self.draw() {
+            Ok(outcome) => {
+                if outcome == RenderOutcome::Presented {
+                    self.recovery.presented();
+                }
+                Ok(outcome)
+            }
+            Err(error) => {
+                self.surface = None;
+                match self.recovery.failed() {
+                    Step::Recreate => self.reopen().map(|()| RenderOutcome::Skipped),
+                    Step::Stop => Err(error),
+                }
+            }
+        }
+    }
+
+    fn draw(&mut self) -> Result<RenderOutcome, RenderError> {
+        let surface = self.surface.as_mut().expect("draw is only called with a surface");
         // A still scene draws nothing, so this is where a late GPU error would be seen.
-        self.surface.check()?;
-        self.dirty |= self.sync.sync(self.surface.renderer(), self.scene.as_deref())?;
+        surface.check()?;
+        self.dirty |= self.sync.sync(surface.renderer(), self.scene.as_deref())?;
         if !self.dirty {
             return Ok(RenderOutcome::Unchanged);
         }
-        let size = self.surface.size();
+        let size = surface.size();
         let camera = self
             .lens
             .or_else(|| self.scene.as_deref().map(|scene| Lens::framing(scene.placed_bounds(), size)))
             .and_then(|lens| lens.camera(size))
             .unwrap_or(Camera { view: Mat4::IDENTITY, projection: Mat4::IDENTITY });
-        match self.surface.render(&camera, self.background.to_array())? {
+        match surface.render(&camera, self.background.to_array())? {
             FrameOutcome::Presented => {
                 self.dirty = false;
                 Ok(RenderOutcome::Presented)
@@ -161,5 +255,25 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_gpu_failure_recreates_once_and_then_stops_until_the_scene_changes() {
+        let mut recovery = Recovery::default();
+        assert_eq!(recovery.failed(), Step::Recreate);
+        assert_eq!(recovery.failed(), Step::Stop);
+        assert_eq!(recovery.failed(), Step::Stop);
+        recovery.scene_changed();
+        assert_eq!(recovery.failed(), Step::Recreate);
+        assert_eq!(recovery.failed(), Step::Stop);
+    }
+
+    #[test]
+    fn a_presented_frame_allows_one_more_recreation() {
+        let mut recovery = Recovery::default();
+        assert_eq!(recovery.failed(), Step::Recreate);
+        recovery.presented();
+        assert_eq!(recovery.failed(), Step::Recreate);
+        assert_eq!(recovery.failed(), Step::Stop);
     }
 }

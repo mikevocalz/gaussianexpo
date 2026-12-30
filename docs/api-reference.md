@@ -116,6 +116,6 @@ const camera: Camera = {
 | E_GPU_LOST | The GPU could not be opened or stopped working. The view stays blank |
 | E_INTERNAL | The engine hit a bug. Report the message |
 
-- Native rendering errors are reported through onError. If a scene exceeds the device’s buffer limit, the view keeps its last accepted scene; select a smaller scene without remounting. An actual GPU failure may require recreating the view.
+- Native rendering errors are reported through onError. If a scene exceeds the device’s buffer limit, the view keeps its last accepted scene; select a smaller scene without remounting. If the GPU fails, the view opens a new surface once and carries on. If that fails too, onError receives `E_GPU_LOST` once and the view stays blank until you set a different scene or remount it.
 - Successful decode does not guarantee the cloud is correctly oriented or aligned to a rig.
 - The engine caps decoded cloud memory at 512 MiB; large assets may be rejected or exceed device GPU limits.

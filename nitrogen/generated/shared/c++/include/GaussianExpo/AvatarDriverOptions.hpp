@@ -14,6 +14,7 @@
 #include <GaussianExpo/HandBinding.hpp>
 #include <vector>
 #include <GaussianExpo/ExpressionTarget.hpp>
+#include <GaussianExpo/IdleOptions.hpp>
 #include <utility>
 
 namespace margelo::nitro::gaussianexpo {
@@ -26,9 +27,10 @@ namespace margelo::nitro::gaussianexpo {
     std::optional<SpeechTrack> speechTrack     SWIFT_PRIVATE;
     std::optional<std::vector<HandBinding>> handBindings     SWIFT_PRIVATE;
     std::optional<std::vector<ExpressionTarget>> expressionTargets     SWIFT_PRIVATE;
+    std::optional<IdleOptions> idle     SWIFT_PRIVATE;
 
   public:
-    explicit AvatarDriverOptions(std::optional<SpeechTrack> speechTrack, std::optional<std::vector<HandBinding>> handBindings, std::optional<std::vector<ExpressionTarget>> expressionTargets): speechTrack(std::move(speechTrack)), handBindings(std::move(handBindings)), expressionTargets(std::move(expressionTargets)) {}
+    explicit AvatarDriverOptions(std::optional<SpeechTrack> speechTrack, std::optional<std::vector<HandBinding>> handBindings, std::optional<std::vector<ExpressionTarget>> expressionTargets, std::optional<IdleOptions> idle): speechTrack(std::move(speechTrack)), handBindings(std::move(handBindings)), expressionTargets(std::move(expressionTargets)), idle(std::move(idle)) {}
 
   public:
     friend bool operator==(const AvatarDriverOptions& lhs, const AvatarDriverOptions& rhs) = default;

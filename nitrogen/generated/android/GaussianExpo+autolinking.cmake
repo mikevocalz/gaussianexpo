@@ -42,6 +42,7 @@ target_sources(GaussianExpo PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridGaussianSceneSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridGnmRigSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridRigBindingSpec.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/IdleOptions.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/LoadAvatarOptions.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/LoadOptions.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/PoseSample.cpp"

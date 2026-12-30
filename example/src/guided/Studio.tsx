@@ -10,17 +10,31 @@ function Preview() {
   const { preview, checks, ready } = useSession();
   useEffect(() => {
     if (!ready || !preview) return;
-    // Samples come precomputed from the sidecar. No JS vertex or expression math.
-    const frame = new Float32Array(68);
-    const start = Date.now();
-    const id = setInterval(() => {
-      // The session disposes a preview as soon as it stops holding it, before React clears this timer.
+    // The track plays as speech on the engine's clock; the driver adds blinks, gaze and breathing.
+    const driver = preview.avatar.createDriver({
+      speechTrack: { frames: preview.track.slice().buffer, framesPerSecond: 10 },
+      idle: { seed: 1 },
+    });
+    const start = performance.now();
+    let pass = 0;
+    let handle = 0;
+    const draw = (now: number) => {
+      // The session disposes a preview, and with it the driver, before React cancels this frame.
       if (useSession.getState().preview !== preview) return;
-      const offset = (Math.floor((Date.now() - start) / 100) % 600) * 68;
-      frame.set(preview.track.subarray(offset, offset + 68));
-      preview.avatar.rig.commitFrame({ expression: frame.buffer });
-    }, 100);
-    return () => clearInterval(id);
+      const elapsed = (now - start) / 1000;
+      const loop = Math.floor(elapsed / 60);
+      if (loop !== pass) {
+        pass = loop;
+        driver.reset();
+      }
+      driver.update({ timeSeconds: elapsed - loop * 60 });
+      handle = requestAnimationFrame(draw);
+    };
+    handle = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(handle);
+      driver.dispose();
+    };
   }, [ready, preview]);
   return (
     <>

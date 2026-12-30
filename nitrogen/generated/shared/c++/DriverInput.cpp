@@ -13,6 +13,8 @@
 #include <GaussianExpo/GazeSample.hpp>
 #include <GaussianExpo/HandsSample.hpp>
 #include <GaussianExpo/PoseSample.hpp>
+#include <GaussianExpo/ConversationState.hpp>
+#include <GaussianExpo/EyeDirection.hpp>
 
 namespace margelo::nitro {
 
@@ -23,7 +25,9 @@ namespace margelo::nitro {
       JSIConverter<std::optional<margelo::nitro::gaussianexpo::FaceSample>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "face"))),
       JSIConverter<std::optional<margelo::nitro::gaussianexpo::GazeSample>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "gaze"))),
       JSIConverter<std::optional<margelo::nitro::gaussianexpo::HandsSample>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "hands"))),
-      JSIConverter<std::optional<margelo::nitro::gaussianexpo::PoseSample>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "pose")))
+      JSIConverter<std::optional<margelo::nitro::gaussianexpo::PoseSample>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "pose"))),
+      JSIConverter<std::optional<margelo::nitro::gaussianexpo::ConversationState>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "conversation"))),
+      JSIConverter<std::optional<margelo::nitro::gaussianexpo::EyeDirection>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "lookDirection")))
     );
   }
 
@@ -34,6 +38,8 @@ namespace margelo::nitro {
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "gaze"), JSIConverter<std::optional<margelo::nitro::gaussianexpo::GazeSample>>::toJSI(runtime, arg.gaze));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "hands"), JSIConverter<std::optional<margelo::nitro::gaussianexpo::HandsSample>>::toJSI(runtime, arg.hands));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "pose"), JSIConverter<std::optional<margelo::nitro::gaussianexpo::PoseSample>>::toJSI(runtime, arg.pose));
+    obj.setProperty(runtime, PropNameIDCache::get(runtime, "conversation"), JSIConverter<std::optional<margelo::nitro::gaussianexpo::ConversationState>>::toJSI(runtime, arg.conversation));
+    obj.setProperty(runtime, PropNameIDCache::get(runtime, "lookDirection"), JSIConverter<std::optional<margelo::nitro::gaussianexpo::EyeDirection>>::toJSI(runtime, arg.lookDirection));
     return obj;
   }
 
@@ -50,6 +56,8 @@ namespace margelo::nitro {
     if (!JSIConverter<std::optional<margelo::nitro::gaussianexpo::GazeSample>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "gaze")))) return false;
     if (!JSIConverter<std::optional<margelo::nitro::gaussianexpo::HandsSample>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "hands")))) return false;
     if (!JSIConverter<std::optional<margelo::nitro::gaussianexpo::PoseSample>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "pose")))) return false;
+    if (!JSIConverter<std::optional<margelo::nitro::gaussianexpo::ConversationState>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "conversation")))) return false;
+    if (!JSIConverter<std::optional<margelo::nitro::gaussianexpo::EyeDirection>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "lookDirection")))) return false;
     return true;
   }
 

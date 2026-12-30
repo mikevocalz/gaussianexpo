@@ -16,7 +16,10 @@ use std::{
 use crate::{
     AvatarError, Bound, CommitError, Frame, Plan, Profile, RegionError, RenderOutcome, Rig, Scene, Target,
     View,
-    driver::{self, DriverError, Eye, Face, Hand, HandBinding, Input, Options, Side, SpeechTrack},
+    driver::{
+        self, Conversation, DriverError, Eye, Face, Hand, HandBinding, IdleSetup, Input, Options, Side,
+        SpeechTrack, Target as ExpressionTarget,
+    },
     registry::Registry,
     view::Lens,
 };
@@ -29,7 +32,7 @@ use gaussian_io::Format;
 use gaussian_render::RenderError;
 
 /// Changes when the ABI does. Callers compare it with their header.
-pub const GAUSSIAN_ABI_VERSION: u32 = 8;
+pub const GAUSSIAN_ABI_VERSION: u32 = 9;
 
 static SCENES: Registry<Scene> = Registry::new();
 static RIGS: Registry<Rig> = Registry::new();
@@ -301,7 +304,25 @@ pub struct GaussianDriverOptions {
     pub targets: *const f32,
     /// Targets at `targets`.
     pub target_count: usize,
+    /// One null-terminated name per target, or null when `target_count` is zero.
+    pub target_names: *const *const c_char,
+    /// Non-zero turns idle motion on.
+    pub idle: u8,
+    /// Seeds idle motion.
+    pub idle_seed: u64,
+    /// Non-zero when the rig's channels are the 68 `OpenXR` channels in order (`head-v4`).
+    pub openxr_face: u8,
 }
+
+/// No conversation state, for `GaussianDriverInput::conversation`: speaking while the speech
+/// track is voiced. Values outside this list are errors.
+pub const GAUSSIAN_CONVERSATION_AUTO: u32 = 0;
+/// Listening.
+pub const GAUSSIAN_CONVERSATION_LISTENING: u32 = 1;
+/// Speaking.
+pub const GAUSSIAN_CONVERSATION_SPEAKING: u32 = 2;
+/// Thinking.
+pub const GAUSSIAN_CONVERSATION_THINKING: u32 = 3;
 
 /// One eye's direction in avatar-local radians.
 #[repr(C)]
@@ -331,7 +352,7 @@ pub struct GaussianHand {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct GaussianDriverInput {
-    /// Seconds on the speech clock.
+    /// Seconds on the speech clock, from 0 to one week (604800).
     pub time_seconds: f64,
     /// Tracked face weights, one per expression channel, or null.
     pub face_weights: *const f32,
@@ -359,6 +380,10 @@ pub struct GaussianDriverInput {
     pub pose_weights: *const f32,
     /// Floats at `pose_weights`.
     pub pose_weights_length: usize,
+    /// One of the `GAUSSIAN_CONVERSATION_` values.
+    pub conversation: u32,
+    /// Where idle gaze rests, or null for straight ahead.
+    pub look: *const GaussianEye,
 }
 
 /// Facts about a decoded scene.
@@ -845,12 +870,23 @@ unsafe fn driver_options(rig: &Rig, options: &GaussianDriverOptions) -> Result<O
             })
         })
         .collect::<Result<_, _>>()?;
-    let targets = if expressions == 0 {
-        Vec::new()
-    } else {
-        targets.chunks(expressions).map(<[f32]>::to_vec).collect()
-    };
-    Ok(Options { speech, hands, targets })
+    // SAFETY: guaranteed by the caller.
+    let names = unsafe { values(options.target_names, options.target_count)? };
+    let targets = names
+        .iter()
+        .zip(targets.chunks(expressions.max(1)))
+        .map(|(&name, delta)| {
+            if name.is_null() {
+                return Err(Failure::from("expressionTargets: name is null"));
+            }
+            // SAFETY: guaranteed by the caller.
+            let name = unsafe { CStr::from_ptr(name) }.to_string_lossy().into_owned();
+            Ok(ExpressionTarget { name, delta: delta.to_vec() })
+        })
+        .collect::<Result<_, _>>()?;
+    let idle = (options.idle != 0)
+        .then_some(IdleSetup { seed: options.idle_seed, openxr_face: options.openxr_face != 0 });
+    Ok(Options { speech, hands, targets, idle })
 }
 
 /// # Safety
@@ -891,7 +927,16 @@ unsafe fn driver_input(input: &GaussianDriverInput) -> Result<Input, Failure> {
             .transpose()?;
         let pose = (rotations.is_some() || translation.is_some() || weights.is_some())
             .then_some(driver::Pose { rotations, translation, weights });
+        let conversation = match input.conversation {
+            GAUSSIAN_CONVERSATION_AUTO => None,
+            GAUSSIAN_CONVERSATION_LISTENING => Some(Conversation::Listening),
+            GAUSSIAN_CONVERSATION_SPEAKING => Some(Conversation::Speaking),
+            GAUSSIAN_CONVERSATION_THINKING => Some(Conversation::Thinking),
+            other => return Err(invalid(format_args!("unknown conversation state {other}"))),
+        };
         Ok(Input {
+            conversation,
+            look: eye(input.look),
             time: input.time_seconds,
             face,
             gaze: [eye(input.left_eye), eye(input.right_eye)],
@@ -1391,6 +1436,10 @@ mod tests {
             hand_binding_count: 0,
             targets: ptr::null(),
             target_count: 0,
+            target_names: ptr::null(),
+            idle: 0,
+            idle_seed: 0,
+            openxr_face: 0,
         }
     }
 
@@ -1410,6 +1459,8 @@ mod tests {
             pose_translation: ptr::null(),
             pose_weights: ptr::null(),
             pose_weights_length: 0,
+            conversation: GAUSSIAN_CONVERSATION_AUTO,
+            look: ptr::null(),
         }
     }
 
@@ -1515,5 +1566,47 @@ mod tests {
                 failure.message
             );
         }
+    }
+
+    #[test]
+    fn idle_options_and_conversation_cross_the_abi() {
+        let rig = RIGS.insert(Rig::from_pack(&crate::testing::named_rig_pack([0; 3], 2, &["root"])).unwrap());
+        let delta = [1.0f32, 0.0];
+        let name = c"eyes_closed_l";
+        let names = [name.as_ptr()];
+        let idle = GaussianDriverOptions {
+            targets: delta.as_ptr(),
+            target_count: 1,
+            target_names: names.as_ptr(),
+            idle: 1,
+            idle_seed: 9,
+            ..options()
+        };
+        let openxr = GaussianDriverOptions { openxr_face: 1, ..idle };
+        assert!(create(rig, &openxr).unwrap_err().starts_with("[E_INVALID_ARGUMENT] an OpenXR face has 68"));
+        let unnamed = GaussianDriverOptions { target_names: ptr::null(), ..idle };
+        assert!(create(rig, &unnamed).unwrap_err().starts_with("[E_INVALID_ARGUMENT]"));
+        let driver = create(rig, &idle).unwrap();
+        let look = GaussianEye { yaw: 0.2, pitch: 0.0 };
+        let mut blinked = false;
+        for frame in 0..60 * 30 {
+            let input = GaussianDriverInput {
+                conversation: GAUSSIAN_CONVERSATION_LISTENING,
+                look: &raw const look,
+                ..input(f64::from(frame) / 60.0)
+            };
+            update(driver, &input).unwrap();
+            blinked |= RIGS.get(rig).unwrap().evaluated().state.vertices()[0].x > 0.99;
+        }
+        assert!(blinked, "idle blinks reach the rig through the named target");
+        let unknown = GaussianDriverInput { conversation: 7, ..input(31.0) };
+        assert!(
+            update(driver, &unknown)
+                .unwrap_err()
+                .starts_with("[E_INVALID_ARGUMENT] unknown conversation state 7")
+        );
+        // SAFETY: the driver came from `gaussian_driver_create` and is not used again.
+        unsafe { gaussian_driver_destroy(driver) };
+        gaussian_rig_release(rig);
     }
 }

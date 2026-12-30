@@ -20,6 +20,7 @@ use crate::{
         self, Conversation, DriverError, Eye, Face, Hand, HandBinding, IdleSetup, Input, Options, Side,
         SpeechTrack, Target as ExpressionTarget,
     },
+    export::{SplatExport, WorldPlacement, WorldSplat},
     registry::Registry,
     view::Lens,
 };
@@ -32,7 +33,7 @@ use gaussian_io::Format;
 use gaussian_render::RenderError;
 
 /// Changes when the ABI does. Callers compare it with their header.
-pub const GAUSSIAN_ABI_VERSION: u32 = 9;
+pub const GAUSSIAN_ABI_VERSION: u32 = 10;
 
 static SCENES: Registry<Scene> = Registry::new();
 static RIGS: Registry<Rig> = Registry::new();
@@ -466,6 +467,9 @@ pub struct GaussianView(View);
 /// A bundle whose manifest passed for one target, waiting for its assets.
 pub struct GaussianAvatarPlan(Plan);
 
+/// One scene's posed splats, written into a caller's buffer for another renderer.
+pub struct GaussianSplatExport(SplatExport);
+
 /// A rig's one writer.
 pub struct GaussianDriver {
     rig: Arc<Rig>,
@@ -615,6 +619,86 @@ pub unsafe extern "C" fn gaussian_scene_load(
         }
         Ok(())
     })
+}
+
+/// Starts exporting a scene's posed splats for a renderer outside this library, such as an XR
+/// engine's own splat pass. The export keeps the scene alive and solves its driver, like a view.
+/// Destroy it with `gaussian_export_destroy`.
+///
+/// # Safety
+/// `out_export` and `out_splat_count` must be writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_export_create(
+    scene: u32,
+    out_export: *mut *mut GaussianSplatExport,
+    out_splat_count: *mut u32,
+) -> GaussianStatus {
+    status(|| {
+        let export = SplatExport::new(self::scene(scene)?);
+        let count = u32::try_from(export.splat_count()).map_err(invalid)?;
+        // SAFETY: guaranteed by the caller.
+        unsafe {
+            out_splat_count.write(count);
+            out_export.write(Box::into_raw(Box::new(GaussianSplatExport(export))));
+        }
+        Ok(())
+    })
+}
+
+/// Writes every splat placed in the world into `out`, unless the scene, its pose and `placement`
+/// are unchanged since the last write. `out_written` says whether it wrote. A null `placement`
+/// means the scene's own space. On failure nothing is written.
+///
+/// # Safety
+/// `handle` must be a live export that no other thread is using. `placement` must be null or
+/// readable. `out` must be writable for `capacity` splats. `out_written` must be writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_export_write(
+    handle: *mut GaussianSplatExport,
+    placement: *const WorldPlacement,
+    out: *mut WorldSplat,
+    capacity: usize,
+    out_written: *mut bool,
+) -> GaussianStatus {
+    status(|| {
+        // SAFETY: guaranteed by the caller.
+        let export = &mut unsafe { handle.as_mut() }.ok_or("export is null")?.0;
+        // SAFETY: guaranteed by the caller.
+        let placement = unsafe { placement.as_ref() }.copied().unwrap_or_default();
+        if out.is_null() {
+            return Err(invalid("out is null"));
+        }
+        // SAFETY: guaranteed by the caller.
+        let out = unsafe { std::slice::from_raw_parts_mut(out, capacity) };
+        let written = export.write(&placement, out).map_err(invalid)?;
+        // SAFETY: guaranteed by the caller.
+        unsafe { out_written.write(written) };
+        Ok(())
+    })
+}
+
+/// Makes the next `gaussian_export_write` fill the buffer even if nothing changed.
+///
+/// # Safety
+/// `handle` must be null or a live export that no other thread is using.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_export_invalidate(handle: *mut GaussianSplatExport) {
+    // SAFETY: guaranteed by the caller.
+    if let Some(export) = unsafe { handle.as_mut() } {
+        export.0.invalidate();
+    }
+}
+
+/// Destroys an export, releasing its hold on the scene.
+///
+/// # Safety
+/// `handle` must be null or a live export that no other thread is using. It is invalid afterwards.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_export_destroy(handle: *mut GaussianSplatExport) {
+    if !handle.is_null() {
+        // SAFETY: `gaussian_export_create` made this pointer, and the caller gives it up.
+        release(|| drop(unsafe { Box::from_raw(handle) }));
+    }
 }
 
 /// Releases a scene. Views that show it keep it alive. Unknown numbers are ignored.

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- An XR app's own renderer can draw a driven persona. Native code finds `gaussianexpo_splat_api` with `dlsym`, opens an export on a scene's `id`, and writes its posed splats each frame into a 64-byte-per-splat storage buffer, placed in the world. It writes nothing when nothing moved. The C ABI adds `gaussian_export_create`, `gaussian_export_write`, `gaussian_export_invalidate` and `gaussian_export_destroy`, and `GAUSSIAN_ABI_VERSION` is now 10. See [Splat export](docs/splat-export.md).
 - Add [colocated voice and optional ACE speech baking](docs/COLOCATED_SPEECH.md) for OpenXR Head v4.
 - Pin Google Head Prediction source and checkpoint revisions, validate local Body v4, fit selected video views alongside photos and read paired Ava256 FLAME/GNM evaluation frames.
 - Added the [experimental portrait sidecar](docs/SIDECAR.md), CPU shape tests, refresh state and an explicit synthetic fixture. Trained weights are external.

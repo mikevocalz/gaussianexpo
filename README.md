@@ -81,6 +81,7 @@ This is an illustrative component flow; define the byte-loading and state layer 
 | [Android XR study](docs/ANDROID_XR_STUDY.md) | Evidence, authorization, adapter assertions and explicit non-copied material |
 | [Platform matrix](docs/PLATFORM_MATRIX.md) | Current Android/iOS support versus planned Android XR capability |
 | [API reference](docs/api-reference.md) | Public TypeScript API, parameter lengths, camera and callbacks |
+| [Splat export](docs/splat-export.md) | Draw a driven persona in another renderer, such as an XR engine's splat pass |
 | [Troubleshooting](docs/troubleshooting.md) | Build, linking, asset, rendering and runtime issues |
 | [Example app](example/README.md) | Example-specific commands and project layout |
 

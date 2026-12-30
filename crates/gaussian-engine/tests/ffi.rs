@@ -2,7 +2,10 @@
 
 use std::{ffi::CStr, ptr};
 
-use gaussian_engine::ffi::*;
+use gaussian_engine::{
+    export::{WorldPlacement, WorldSplat},
+    ffi::*,
+};
 
 const SPZ: &[u8] = include_bytes!("../../gaussian-io/tests/fixtures/v4.spz");
 
@@ -136,4 +139,60 @@ fn null_views_are_errors() {
         assert_eq!(gaussian_view_resize(ptr::null_mut(), 1, 1), GaussianStatus::InvalidArgument);
         gaussian_view_destroy(ptr::null_mut());
     }
+}
+
+#[test]
+fn an_export_writes_world_splats_and_keeps_its_scene_alive() {
+    let (scene, info) = load(SPZ, GAUSSIAN_FORMAT_SPZ).unwrap();
+    let (mut export, mut count) = (ptr::null_mut(), 0);
+    // SAFETY: every pointer refers to a live local.
+    assert_eq!(unsafe { gaussian_export_create(scene, &raw mut export, &raw mut count) }, GaussianStatus::Ok);
+    assert_eq!(count, info.splat_count);
+    gaussian_scene_release(scene);
+
+    let mut out = vec![WorldSplat::default(); count as usize];
+    let full = out.len();
+    let placement = WorldPlacement { position: [0.0, 1.5, -1.5], scale: 1.0, rotation: [0.0, 0.0, 0.0, 1.0] };
+    let mut written = false;
+    let write = |export, out: &mut [WorldSplat], capacity, written: &mut bool| {
+        // SAFETY: `out` holds `capacity` splats or more, and the export is live.
+        unsafe { gaussian_export_write(export, &raw const placement, out.as_mut_ptr(), capacity, written) }
+    };
+    assert_eq!(write(export, &mut out, full, &mut written), GaussianStatus::Ok);
+    assert!(written, "a released scene stays alive while it is exported");
+    let offset = [0.0, 1.5, -1.5];
+    let inside = |splat: &WorldSplat| {
+        (0..3).all(|axis| {
+            let p = splat.position[axis] - offset[axis];
+            info.min[axis] - 1e-4 <= p && p <= info.max[axis] + 1e-4
+        })
+    };
+    assert!(out.iter().all(inside), "every splat moves by the placement");
+    assert_eq!(write(export, &mut out, full, &mut written), GaussianStatus::Ok);
+    assert!(!written, "an unchanged scene and placement write nothing");
+    // SAFETY: the export is live.
+    unsafe { gaussian_export_invalidate(export) };
+    assert_eq!(write(export, &mut out, full, &mut written), GaussianStatus::Ok);
+    assert!(written);
+
+    assert_eq!(write(export, &mut out, full - 1, &mut written), GaussianStatus::InvalidArgument);
+    assert_eq!(
+        last_error(),
+        format!("[E_INVALID_ARGUMENT] the output holds {} splats but the scene has {count}", count - 1)
+    );
+    // SAFETY: a null export is an error, not a crash.
+    let status = unsafe {
+        gaussian_export_write(ptr::null_mut(), ptr::null(), out.as_mut_ptr(), out.len(), &raw mut written)
+    };
+    assert_eq!(status, GaussianStatus::InvalidArgument);
+    // SAFETY: the export is live, and given up here.
+    unsafe { gaussian_export_destroy(export) };
+
+    let (mut stale, mut count) = (ptr::null_mut(), 0);
+    // SAFETY: every pointer refers to a live local.
+    let status = unsafe { gaussian_export_create(scene, &raw mut stale, &raw mut count) };
+    assert_eq!(
+        (status, last_error().as_str()),
+        (GaussianStatus::Released, "[E_RELEASED] scene was already released")
+    );
 }

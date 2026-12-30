@@ -22,7 +22,7 @@
 /**
  * Changes when the ABI does. Callers compare it with their header.
  */
-#define GAUSSIAN_ABI_VERSION 9
+#define GAUSSIAN_ABI_VERSION 10
 
 /**
  * File formats. Values outside this list are errors.
@@ -244,6 +244,11 @@ typedef struct GaussianAvatarPlan GaussianAvatarPlan;
 typedef struct GaussianDriver GaussianDriver;
 
 /**
+ * One scene's posed splats, written into a caller's buffer for another renderer.
+ */
+typedef struct GaussianSplatExport GaussianSplatExport;
+
+/**
  * A scene shown in a native view.
  */
 typedef struct GaussianView GaussianView;
@@ -273,6 +278,54 @@ typedef struct GaussianSceneInfo {
    */
   float max[3];
 } GaussianSceneInfo;
+
+/**
+ * Where a scene stands in the world. Engine and world space are both +Y up, +Z back, in metres.
+ */
+typedef struct GaussianWorldPlacement {
+  /**
+   * Where the scene's origin goes.
+   */
+  float position[3];
+  /**
+   * Uniform scale. Must be positive.
+   */
+  float scale;
+  /**
+   * Unit quaternion (x, y, z, w).
+   */
+  float rotation[4];
+} GaussianWorldPlacement;
+
+/**
+ * One splat placed in the world: 64 bytes, laid out for a GPU storage buffer (`std430`).
+ */
+typedef struct GaussianWorldSplat {
+  /**
+   * Center in world space, in metres.
+   */
+  float position[3];
+  /**
+   * Always zero.
+   */
+  float reserved;
+  /**
+   * Standard deviation along each local axis, in metres. Linear, not logarithmic.
+   */
+  float scale[3];
+  /**
+   * Opacity in `[0, 1]`.
+   */
+  float opacity;
+  /**
+   * Unit quaternion (x, y, z, w).
+   */
+  float rotation[4];
+  /**
+   * Degree-zero colour premultiplied by opacity: (r·a, g·a, b·a, a).
+   */
+  float color[4];
+} GaussianWorldSplat;
 
 /**
  * Places a cloud on a rig: scale, then rotation, then translation.
@@ -640,6 +693,49 @@ enum GaussianStatus gaussian_scene_load(const uint8_t *data,
                                         uint32_t axes,
                                         uint32_t *out_scene,
                                         struct GaussianSceneInfo *out_info);
+
+/**
+ * Starts exporting a scene's posed splats for a renderer outside this library, such as an XR
+ * engine's own splat pass. The export keeps the scene alive and solves its driver, like a view.
+ * Destroy it with `gaussian_export_destroy`.
+ *
+ * # Safety
+ * `out_export` and `out_splat_count` must be writable.
+ */
+enum GaussianStatus gaussian_export_create(uint32_t scene,
+                                           struct GaussianSplatExport **out_export,
+                                           uint32_t *out_splat_count);
+
+/**
+ * Writes every splat placed in the world into `out`, unless the scene, its pose and `placement`
+ * are unchanged since the last write. `out_written` says whether it wrote. A null `placement`
+ * means the scene's own space. On failure nothing is written.
+ *
+ * # Safety
+ * `handle` must be a live export that no other thread is using. `placement` must be null or
+ * readable. `out` must be writable for `capacity` splats. `out_written` must be writable.
+ */
+enum GaussianStatus gaussian_export_write(struct GaussianSplatExport *handle,
+                                          const struct GaussianWorldPlacement *placement,
+                                          struct GaussianWorldSplat *out,
+                                          size_t capacity,
+                                          bool *out_written);
+
+/**
+ * Makes the next `gaussian_export_write` fill the buffer even if nothing changed.
+ *
+ * # Safety
+ * `handle` must be null or a live export that no other thread is using.
+ */
+void gaussian_export_invalidate(struct GaussianSplatExport *handle);
+
+/**
+ * Destroys an export, releasing its hold on the scene.
+ *
+ * # Safety
+ * `handle` must be null or a live export that no other thread is using. It is invalid afterwards.
+ */
+void gaussian_export_destroy(struct GaussianSplatExport *handle);
 
 /**
  * Releases a scene. Views that show it keep it alive. Unknown numbers are ignored.

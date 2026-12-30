@@ -165,6 +165,8 @@ Slice 6 matches this record. `background` is checked natively: each component mu
 
 Slice 7 goes beyond this record. On 2026-12-30 the owner chose to generate idle motion natively in the driver, rather than in a JS layer feeding `pose` and `gaze`, so that a persona looks alive with no tracking and per-frame maths stays off the JS thread (F8). It adds `AvatarDriverOptions.idle` (`IdleOptions`, a seed), `DriverInput.conversation` (`ConversationState`) and `DriverInput.lookDirection`. The timings follow a study of a hand-tuned production persona. Idle signals merge by maximum under tracked channels, and idle rotations compose onto the pose of untracked joints. On `body-v4`, facial idle motion needs expression targets named after OpenXR channels, because the 383 GNM channels have no published mapping to them.
 
+Slice 8 goes beyond the record too. On 2026-12-30 the owner chose to hand posed splats to the XR app's own splat pass, rather than build a stereo XR backend into GaussianExpo or keep a second animation path in the app. The scene stays the unit: an export opens on a scene's existing `id`, keeps the scene alive like a view, and solves its driver when it writes. No JavaScript API is added. Engine symbols stay private to the shared library; one exported function, `gaussianexpo_splat_api`, returns a versioned table, so the consumer finds it with `dlsym` and GaussianExpo stays optional. Scale is exported linear, matching `GaussianSplat`.
+
 ## Consequences
 
 - Easier: one loader, one writer, and errors an app can switch on.

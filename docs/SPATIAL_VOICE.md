@@ -1,9 +1,9 @@
 # Spatial voice and expression detail
 
-Link packages/avatar-audio into the host app and install react-native-audio-api 1.0.3
-there. Follow the [native installation guide](https://docs.swmansion.com/react-native-audio-api/)
-and rebuild. The renderer has no audio dependency. Run npm ci --ignore-scripts and
-npm test inside packages/avatar-audio with Node 24.
+`@gaussianexpo/avatar-audio` is not on npm yet. Pack it with `npm pack --workspace @gaussianexpo/avatar-audio`
+from this repository and install the tarball in the host app, together with react-native-audio-api 1.0.3.
+Follow the [native installation guide](https://docs.swmansion.com/react-native-audio-api/)
+and rebuild. The renderer has no audio dependency. `npm test` at the repository root runs this package's tests.
 
 Use a dedicated mono source with no existing connection to the destination.
 Pass world-space metres, right-handed, Y up, forward along negative Z.

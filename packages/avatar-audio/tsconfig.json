@@ -1,0 +1,16 @@
+{
+  "files": [
+    "index.ts",
+    "kemar.ts"
+  ],
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "lib",
+    "declaration": true,
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true
+  }
+}

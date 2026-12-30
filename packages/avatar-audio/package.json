@@ -1,12 +1,41 @@
 {
   "name": "@gaussianexpo/avatar-audio",
   "version": "0.1.0",
-  "private": true,
+  "description": "Spatial voice for GaussianExpo personas with React Native Audio API.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mikevocalz/gaussianexpo.git"
+  },
+  "author": "Mike Allen (https://github.com/mikevocalz)",
   "type": "module",
-  "main": "index.ts",
-  "peerDependencies": { "react-native-audio-api": "1.0.3" },
-  "devDependencies": { "typescript": "5.9.3" },
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./kemar": {
+      "types": "./lib/kemar.d.ts",
+      "default": "./lib/kemar.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "index.ts",
+    "kemar.ts"
+  ],
   "scripts": {
-    "test": "tsc --noEmit --strict --skipLibCheck --module esnext --moduleResolution bundler --target es2022 index.ts kemar.ts && node --test test.mjs"
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json --noEmit && node --test test.mjs",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "react-native-audio-api": "1.0.3"
+  },
+  "devDependencies": {
+    "react-native-audio-api": "1.0.3"
   }
 }

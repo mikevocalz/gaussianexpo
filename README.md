@@ -12,8 +12,10 @@ GaussianExpo decodes Gaussian-splat assets in Rust, optionally attaches them to 
 
 - Native GPU rendering through wgpu, Metal and Vulkan; no WebView, WebGL or Expo JS rendering surface.
 - Rust decoders for binary 3DGS PLY, Niantic SPZ v2–v4 and the headerless 32-byte .splat format.
-- A Rust GNM Body v4 evaluator, surface binding, and independently fadeable bust / left-hand / right-hand regions.
-- Nitro v1 HybridObjects: GaussianScene and GnmRig, plus the native GaussianView.
+- A Rust GNM Head v4 and Body v4 evaluator, surface binding, and independently fadeable bust / left-hand / right-hand regions.
+- Verified Avatar Bundle v1 loading (`Avatar.load`) with native SHA-256, budget and profile checks.
+- One native `AvatarDriver` per rig that combines tracking, speech, the app's pose and seeded idle motion.
+- Nitro v1 HybridObjects: Avatar, AvatarDriver, GaussianScene, GnmRig and RigBinding, plus the native GaussianView. Every export is in the [API reference](docs/api-reference.md).
 - Explicit camera control, automatic scene framing, load statistics and native readiness/error callbacks.
 - An Expo SDK 59 example that loads bundled assets and animates the rig on the Worklets UI runtime.
 
@@ -113,8 +115,8 @@ The CI workflow additionally builds the example for Android and iOS, launches it
 
 ## Current limitations
 
-- Renders existing splat assets; it does not reconstruct a person from photographs.
-- Face/hand tracking and speech-to-expression are app responsibilities. `gaussian-xr` now provides host-tested Android XR adaptation and validity policy, but no live tracker or headset runtime integration.
+- The package renders and animates existing splat assets on the device; it does not reconstruct a person from photographs. Reconstruction runs off the device, in the separate [private receiver](tools/persona/README.md), [sidecar](docs/SIDECAR.md) and [cloud worker](docs/CLOUD_RECONSTRUCTION.md). The example's "Create from photos" sends the JPEGs you pick to the receiver you configure and loads what it returns.
+- The app supplies tracking samples and baked speech tracks. The driver does not read sensors or infer visemes from audio. `gaussian-xr` now provides host-tested Android XR adaptation and validity policy, but no live tracker or headset runtime integration.
 - One flat camera view is implemented; stereo/headset rendering and an OpenXR/Vulkan session backend are not.
 - KSplat, SOG and SuperSplat's compressed PLY are not supported.
 - Physical-device performance and memory benchmarks are not yet published.

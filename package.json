@@ -43,9 +43,12 @@
     "build:android": "scripts/build-android.sh",
     "gnm:fetch": "scripts/fetch-gnm.sh",
     "typecheck": "tsc",
-    "test": "cargo test --workspace",
+    "test": "npm run test:rust && npm run test:js",
     "prepack": "npm run build && scripts/check-package.sh",
-    "bench": "GNM_PACK=${GNM_PACK:-example/assets/persona.gnmpack} cargo bench -p gaussian-gnm --bench budgets"
+    "test:rust": "cargo test --workspace",
+    "test:js": "npm run build && node --test tests/*.mjs && npm test --workspaces",
+    "bench": "GNM_PACK=${GNM_PACK:-example/assets/persona.gnmpack} cargo bench -p gaussian-gnm --bench budgets",
+    "check:api": "node scripts/check-api.mjs"
   },
   "peerDependencies": {
     "nitro-core": "1.0.0-nightly.145.g8bde43445887",
@@ -70,5 +73,9 @@
     "dependencies": [
       "react-native-nitro-modules"
     ]
-  }
+  },
+  "workspaces": [
+    "packages/avatar-audio",
+    "packages/avatar-gpu"
+  ]
 }

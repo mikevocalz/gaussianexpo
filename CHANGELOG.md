@@ -6,6 +6,7 @@ First prerelease. The tag publishes a prebuilt package on GitHub; see [installat
 
 ### Added
 - `npm run bench` times the per-frame work of a bound persona at the bundle policy's caps of 150k, 300k and 400k splats: rig evaluation, splat binding, placement on the posed mesh and depth sorting. It uses the real GNM pack and needs no benchmark dependency.
+- The [API reference](docs/api-reference.md) covers every export, including `Avatar`, `AvatarDriver` and their option and input types. `npm run check:api` fails when an export or any of its members lacks JSDoc, or an export has no reference entry, and CI runs it. The generated `AvatarManifest` types carry JSDoc; the schema and serde output are unchanged.
 - Add [colocated voice and optional ACE speech baking](docs/COLOCATED_SPEECH.md) for OpenXR Head v4.
 - Pin Google Head Prediction source and checkpoint revisions, validate local Body v4, fit selected video views alongside photos and read paired Ava256 FLAME/GNM evaluation frames.
 - Added the [experimental portrait sidecar](docs/SIDECAR.md), CPU shape tests, refresh state and an explicit synthetic fixture. Trained weights are external.
@@ -21,6 +22,8 @@ First prerelease. The tag publishes a prebuilt package on GitHub; see [installat
 - Add an optional [cloud reconstruction worker](docs/CLOUD_RECONSTRUCTION.md) with approved-only bundle delivery for spatial clients.
 
 ### Changed
+- `npm test` runs the Rust tests and then every JavaScript test: the package's own and each workspace's. `npm run test:rust` and `npm run test:js` run one side. `packages/avatar-audio` and `packages/avatar-gpu` are npm workspaces on the root's TypeScript 7.1.2. They build to `lib` with declarations and `exports`, and can be packed with `npm pack --workspace`; neither is published yet. `@gaussianexpo/avatar-gpu` imports `AvatarManifest` from `gaussianexpo` instead of a path into this repository.
+- CI uses `actions/checkout@v7`, `actions/setup-node@v7`, `actions/setup-python@v6` and Python 3.12 everywhere. The persona tools are tested once, in the package job; the two workflows that repeated parts of it are deleted.
 - The example app shares one set of design tokens and one button, never shows raw error text, asks for upload consent on its own screen with an equal way to decline, names the upload and fit stages, shows a failed fit with one retry, and announces busy states to screen readers. See the [UX record](docs/ux/README.md). The example's `npm test` runs its tests in CI.
 
 - **Breaking:** `GnmRig.setExpression`, `setRotations` and `setTranslation` are replaced by `GnmRig.commitFrame({ expression?, rotations?, translation? })`. It stores every field under one lock, so a rendered frame can no longer pair a new expression with an old pose. Omitted fields keep their last value. The C ABI swaps `gaussian_rig_set_expression`, `gaussian_rig_set_rotations` and `gaussian_rig_set_translation` for `gaussian_rig_commit_frame`, and `GAUSSIAN_ABI_VERSION` is now 3.

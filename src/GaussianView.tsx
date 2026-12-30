@@ -8,6 +8,7 @@ type AccessibilityProps = {
   [Key in keyof ViewProps as Key extends `accessib${string}` | `aria-${string}` | 'role' ? Key : never]: ViewProps[Key];
 };
 
+/** Props of {@linkcode GaussianView}: the scene, camera, background and callbacks, plus `style`, `testID` and every accessibility prop. */
 export interface GaussianViewProps extends Pick<ViewProps, 'style' | 'testID'>, AccessibilityProps {
   /** The scene to draw. The view is transparent without one. */
   scene?: GaussianScene;

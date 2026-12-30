@@ -14,6 +14,7 @@
 - Added offline GNM Head predictor, UDIM and expression export adapters. See [local model requirements](docs/GNM_HEAD.md).
 - Added [local Head v4 fitting and GLB export](docs/HEAD_CAPTURE.md) with skinning and 68 ordered OpenXR targets.
 - Compile local GNM Head captures into v1 splat bundles, bind through Nitro and prepare UV motion inputs. See [Avatar Studio](docs/AVATAR_STUDIO.md).
+- Add [optional TypeGPU head preparation](packages/avatar-gpu/README.md) for constrained splat budgets.
 
 ### Documentation
 

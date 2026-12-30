@@ -1,0 +1,27 @@
+{
+  "name": "@gaussianexpo/avatar-gpu",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "main": "index.ts",
+  "scripts": {
+    "test": "tsc --strict --noEmit --skipLibCheck --module esnext --moduleResolution bundler --target es2022 --types @webgpu/types index.ts native.ts && node --test test.mjs"
+  },
+  "peerDependencies": {
+    "react-native-webgpu": "1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native-webgpu": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "typegpu": "0.12.12"
+  },
+  "devDependencies": {
+    "@webgpu/types": "0.1.74",
+    "react-native-webgpu": "1.0.0",
+    "typescript": "5.9.3",
+    "webgpu": "0.6.2"
+  }
+}

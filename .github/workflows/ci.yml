@@ -77,7 +77,9 @@ jobs:
       - name: Check Pixel Launcher recovery boundaries
         run: bash scripts/test-android-launcher.sh
       - run: npm run build --workspaces
-      - run: npm ci && npm run typecheck
+      - name: Check that every export has JSDoc and an API reference entry
+        run: npm run check:api
+      - run: npm ci && npm run typecheck && npm test
         working-directory: example
 
   android:

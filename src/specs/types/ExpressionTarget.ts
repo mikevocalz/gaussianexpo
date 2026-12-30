@@ -3,6 +3,7 @@
  * @see {@linkcode AvatarDriverOptions.expressionTargets}
  */
 export interface ExpressionTarget {
+  /** Unique name. Idle motion drives targets named after OpenXR channels, such as `eyes_closed_l`. */
   name: string;
   /** {@linkcode GnmRig.expressionCount} float32 deltas. */
   delta: ArrayBuffer;

@@ -2,65 +2,68 @@ import { BustBackdrop } from './BustBackdrop';
 import { Capture } from './capture/Capture';
 import { useEffect } from 'react';
 import { GaussianView } from 'gaussianexpo';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { connect, disconnect, play, useCompanion } from './companionStore';
+import { Action } from './ui/Action';
+import { explain } from './ui/copy';
+import { color, layout, space, type } from './ui/theme';
 
-function Action({ label, run }: { label: string; run: () => void }) {
-  const busy = useCompanion(s => s.busy);
-  return <Pressable accessibilityRole="button" disabled={busy} onPress={run} style={styles.action}>
-    <Text style={styles.label}>{label}</Text>
-  </Pressable>;
-}
+const spoken = (step: string | undefined) => step?.replace(/_/g, ' ');
 
 export function Companion({ showBustGlow = false }: { showBustGlow?: boolean }) {
-  const { importing, token, ids, message, selected, index, confirming } = useCompanion();
+  const { importing, token, ids, message, selected, index, confirming, busy } = useCompanion();
   const update = useCompanion.setState;
   useEffect(() => disconnect, []);
   useEffect(() => selected ? play(selected, index) : undefined, [selected, index]);
   if (importing) return <Capture />;
-  return <View style={styles.screen}>
+  const fade = (opacity: number) => {
+    selected?.binding.setRegionOpacity('left-hand', opacity);
+    selected?.binding.setRegionOpacity('right-hand', opacity);
+  };
+  return <View style={layout.screen}>
     {selected ? <>
       {showBustGlow && <BustBackdrop />}
-      <GaussianView camera={{ position:{x:0,y:0,z:.85},target:{x:0,y:-.04,z:0},verticalFovRadians:1,nearM:.05,farM:10 }} style={StyleSheet.absoluteFill} scene={selected.scene}
-        accessibilityRole="image" accessibilityLabel={`Persona showing ${selected.steps[index]?.replace(/_/g, ' ') ?? 'an expression'}`}
-        onError={error => update({ message: error.message })} />
+      <GaussianView camera={{ position: { x: 0, y: 0, z: .85 }, target: { x: 0, y: -.04, z: 0 }, verticalFovRadians: 1, nearM: .05, farM: 10 }}
+        style={StyleSheet.absoluteFill} scene={selected.scene}
+        accessibilityRole="image" accessibilityLabel={`Your persona, showing ${spoken(selected.steps[index]) ?? 'an expression'}`}
+        onError={error => update({ message: explain(error, "This persona can't be shown right now. Go back and open it again.") })} />
       <View style={styles.footer}>
-        <Text style={styles.text}>{message || selected.steps[index]?.replace(/_/g, ' ')}</Text>
-        <Action label="Next expression" run={() => update({ index: (index + 1) % selected.frames.length })} />
-        <Action label="Show template hands" run={() => { selected.binding.setRegionOpacity("left-hand", 1); selected.binding.setRegionOpacity("right-hand", 1); }} />
-        <Action label="Hide hands" run={() => { selected.binding.setRegionOpacity("left-hand", 0); selected.binding.setRegionOpacity("right-hand", 0); }} />
-        <Action label="My Personas" run={() => update({ selected: undefined, message: '' })} />
+        <Text accessibilityLiveRegion="polite" style={type.body}>{message || spoken(selected.steps[index])}</Text>
+        <Action title="Next expression" disabled={busy} onPress={() => update({ index: (index + 1) % selected.frames.length })} />
+        <View style={layout.row}>
+          <Action variant="secondary" title="Show hands" onPress={() => fade(1)} />
+          <Action variant="secondary" title="Hide hands" onPress={() => fade(0)} />
+        </View>
+        <Action variant="secondary" title="Back to my personas" onPress={() => update({ selected: undefined, message: '' })} />
       </View>
-    </> : <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>My Personas</Text>
-      {!ids && <TextInput placeholder="Receiver key" accessibilityLabel="Receiver key" secureTextEntry
-        autoCapitalize="none" autoCorrect={false} value={token} style={styles.input}
+    </> : <ScrollView contentContainerStyle={layout.scroll} keyboardShouldPersistTaps="handled">
+      <Text accessibilityRole="header" style={type.title}>My personas</Text>
+      {!ids && <TextInput placeholder="Receiver key" placeholderTextColor={color.placeholder} accessibilityLabel="Receiver key"
+        secureTextEntry autoCapitalize="none" autoCorrect={false} value={token} style={layout.field}
         onChangeText={value => update({ token: value.trim() })} />}
-      {ids && <Action label="Create from photos" run={() => update({ importing: true })} />}
-      <Action label={ids ? 'Refresh' : 'Connect'} run={() => void connect()} />
-      <Text accessibilityLiveRegion="polite" style={styles.text}>{message}</Text>
-      {ids?.map(id => <View key={id} style={styles.row}>
-        <Action label={'View ' + id.slice(0, 8)} run={() => void connect(id)} />
-        {confirming === id ? <>
-          <Action label="Delete permanently" run={() => void connect(id, true)} />
-          <Action label="Cancel" run={() => update({ confirming: undefined })} />
-        </> : <Action label="Delete" run={() => update({ confirming: id })} />}
-      </View>)}
-      <Pressable accessibilityRole="button" onPress={disconnect} style={styles.action}>
-        <Text style={styles.label}>Disconnect</Text>
-      </Pressable>
+      {ids && <Action title="Create from photos" disabled={busy} onPress={() => update({ importing: true })} />}
+      <Action variant={ids ? 'secondary' : 'primary'} title={ids ? 'Refresh' : 'Connect'} busy={busy} onPress={() => void connect()} />
+      <Text accessibilityLiveRegion="polite" style={type.body}>{message}</Text>
+      {ids?.map((id, n) => {
+        const name = `Persona ${n + 1}`;
+        return <View key={id} style={styles.card} accessible={false}>
+          <Text style={type.heading}>{name}</Text>
+          <Text style={type.muted}>{id.slice(0, 8)}</Text>
+          <View style={layout.row}>
+            <Action title="Open" hint={`Opens ${name} in 3D`} disabled={busy} onPress={() => void connect(id)} />
+            {confirming === id ? <>
+              <Action variant="danger" title="Delete permanently" hint={`Deletes ${name} from the receiver`} disabled={busy} onPress={() => void connect(id, true)} />
+              <Action variant="secondary" title="Keep" disabled={busy} onPress={() => update({ confirming: undefined })} />
+            </> : <Action variant="secondary" title="Delete" hint={`Asks before deleting ${name}`} disabled={busy} onPress={() => update({ confirming: id })} />}
+          </View>
+        </View>;
+      })}
+      <Action variant="secondary" title="Disconnect" hint="Forgets your key on this device" onPress={disconnect} />
     </ScrollView>}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#101014' },
-  list: { paddingHorizontal: 24, paddingVertical: 72, gap: 14 },
-  title: { color: 'white', fontWeight: '600', fontSize: 28 },
-  text: { color: 'white', fontSize: 16 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  input: { backgroundColor: '#eeeef3', color: '#101014', padding: 16, borderRadius: 12 },
-  action: { backgroundColor: '#deebff', padding: 14, borderRadius: 12, minHeight: 46 },
-  label: { color: '#102137', fontWeight: '600' },
-  footer: { position: 'absolute', bottom: 48, left: 24, right: 24, gap: 10 },
+  footer: { position: 'absolute', bottom: 48, left: space.lg, right: space.lg, gap: space.sm },
+  card: { backgroundColor: color.surface, borderRadius: 12, padding: space.md, gap: space.xs },
 });

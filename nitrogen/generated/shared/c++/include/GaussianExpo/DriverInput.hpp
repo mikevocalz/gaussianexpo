@@ -14,6 +14,8 @@
 #include <GaussianExpo/GazeSample.hpp>
 #include <GaussianExpo/HandsSample.hpp>
 #include <GaussianExpo/PoseSample.hpp>
+#include <GaussianExpo/ConversationState.hpp>
+#include <GaussianExpo/EyeDirection.hpp>
 #include <utility>
 
 namespace margelo::nitro::gaussianexpo {
@@ -28,9 +30,11 @@ namespace margelo::nitro::gaussianexpo {
     std::optional<GazeSample> gaze     SWIFT_PRIVATE;
     std::optional<HandsSample> hands     SWIFT_PRIVATE;
     std::optional<PoseSample> pose     SWIFT_PRIVATE;
+    std::optional<ConversationState> conversation     SWIFT_PRIVATE;
+    std::optional<EyeDirection> lookDirection     SWIFT_PRIVATE;
 
   public:
-    explicit DriverInput(double timeSeconds, std::optional<FaceSample> face, std::optional<GazeSample> gaze, std::optional<HandsSample> hands, std::optional<PoseSample> pose): timeSeconds(timeSeconds), face(std::move(face)), gaze(std::move(gaze)), hands(std::move(hands)), pose(std::move(pose)) {}
+    explicit DriverInput(double timeSeconds, std::optional<FaceSample> face, std::optional<GazeSample> gaze, std::optional<HandsSample> hands, std::optional<PoseSample> pose, std::optional<ConversationState> conversation, std::optional<EyeDirection> lookDirection): timeSeconds(timeSeconds), face(std::move(face)), gaze(std::move(gaze)), hands(std::move(hands)), pose(std::move(pose)), conversation(std::move(conversation)), lookDirection(std::move(lookDirection)) {}
 
   public:
     friend bool operator==(const DriverInput& lhs, const DriverInput& rhs) = default;

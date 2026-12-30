@@ -1,24 +1,40 @@
 import { useEffect } from 'react';
-import { ScrollView, Text, TextInput, View, Switch, StyleSheet } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, TextInput, View, Switch, StyleSheet } from 'react-native';
 import { GaussianView } from 'gaussianexpo';
-import { Action } from './Action';
+import { Action } from '../ui/Action';
+import { explain } from '../ui/copy';
+import { color, layout, space, type } from '../ui/theme';
 import { approved, review } from './review';
 import { approve, build, discard, exit, set, useSession } from './session';
 function Preview() {
   const { preview, checks, ready } = useSession();
   useEffect(() => {
     if (!ready || !preview) return;
-    // Samples come precomputed from the sidecar. No JS vertex or expression math.
-    const frame = new Float32Array(68);
-    const start = Date.now();
-    const id = setInterval(() => {
-      // The session disposes a preview as soon as it stops holding it, before React clears this timer.
+    // The track plays as speech on the engine's clock; the driver adds blinks, gaze and breathing.
+    const driver = preview.avatar.createDriver({
+      speechTrack: { frames: preview.track.slice().buffer, framesPerSecond: 10 },
+      idle: { seed: 1 },
+    });
+    const start = performance.now();
+    let pass = 0;
+    let handle = 0;
+    const draw = (now: number) => {
+      // The session disposes a preview, and with it the driver, before React cancels this frame.
       if (useSession.getState().preview !== preview) return;
-      const offset = (Math.floor((Date.now() - start) / 100) % 600) * 68;
-      frame.set(preview.track.subarray(offset, offset + 68));
-      preview.avatar.rig.commitFrame({ expression: frame.buffer });
-    }, 100);
-    return () => clearInterval(id);
+      const elapsed = (now - start) / 1000;
+      const loop = Math.floor(elapsed / 60);
+      if (loop !== pass) {
+        pass = loop;
+        driver.reset();
+      }
+      driver.update({ timeSeconds: elapsed - loop * 60 });
+      handle = requestAnimationFrame(draw);
+    };
+    handle = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(handle);
+      driver.dispose();
+    };
   }, [ready, preview]);
   return (
     <>
@@ -33,7 +49,7 @@ function Preview() {
         accessibilityLabel="Preview of your captured head"
         scene={preview?.avatar.scene}
         onReady={() => set({ ready: true })}
-        onError={(error) => set({ error: error.message, ready: false })}
+        onError={(error) => set({ error: explain(error, "The preview stopped. Load it again."), ready: false })}
       />
       {review.map((line, i) => (
         <View key={line} style={s.row}>
@@ -50,7 +66,7 @@ function Preview() {
         disabled={!approved(checks, ready)}
         onPress={approve}
       />
-      <Action title="Reject and return to capture" onPress={() => discard()} />
+      <Action variant="danger" title="Reject and return to capture" onPress={() => discard()} />
     </>
   );
 }
@@ -67,7 +83,10 @@ export function Studio({ close }: { close: () => void }) {
         </Text>
       )}
       {busy ? (
-        <Text style={s.copy}>{busy}</Text>
+        <View accessibilityLiveRegion="polite" accessibilityState={{ busy: true }} style={s.row}>
+          <ActivityIndicator color={color.text} />
+          <Text style={s.copy}>{busy}</Text>
+        </View>
       ) : (
         <>
           {phase === 'setup' && (
@@ -84,7 +103,7 @@ export function Studio({ close }: { close: () => void }) {
                 autoCapitalize="none"
                 autoCorrect={false}
                 style={s.input}
-                placeholderTextColor="#97a9b3"
+                placeholderTextColor={color.placeholder}
                 onChangeText={(url) => set({ url })}
               />
               <TextInput
@@ -95,7 +114,7 @@ export function Studio({ close }: { close: () => void }) {
                 autoCapitalize="none"
                 autoCorrect={false}
                 style={s.input}
-                placeholderTextColor="#97a9b3"
+                placeholderTextColor={color.placeholder}
                 onChangeText={(token) => set({ token })}
               />
               <Action title="Load animated preview" onPress={build} />
@@ -103,20 +122,20 @@ export function Studio({ close }: { close: () => void }) {
           )}
           {phase === 'preview' && <Preview />}
           {phase === 'saved' && <Text style={s.title}>Saved on your private server</Text>}
-          <Action title="Return to demo" onPress={close} />
+          <Action variant="secondary" title="Return to demo" onPress={close} />
         </>
       )}
     </ScrollView>
   );
 }
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#10151d' },
-  panel: { paddingHorizontal: 22, paddingTop: 70, paddingBottom: 54, gap: 18 },
-  tag: { color: '#8ce6bf', letterSpacing: 2, fontSize: 12 },
-  title: { fontSize: 30, fontWeight: '700', color: 'white' },
-  copy: { color: '#cedbe4', fontSize: 16, lineHeight: 23, flexShrink: 1 },
-  error: { color: '#ffaa8a', fontSize: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  input: { fontSize: 16, backgroundColor: '#202c39', color: 'white', padding: 15, borderRadius: 14 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  screen: layout.screen,
+  panel: layout.scroll,
+  tag: { color: color.textMuted, letterSpacing: 2, fontSize: 12 },
+  title: type.title,
+  copy: { ...type.body, color: color.textMuted, flexShrink: 1 },
+  error: type.error,
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md - 4 },
+  input: layout.field,
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md - 4 },
 });

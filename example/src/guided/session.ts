@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { fetch as send } from 'expo/fetch';
 import { Avatar } from 'gaussianexpo';
+import { explain, HttpError, Shown } from '../ui/copy';
 import { approved, endpoint, review } from './review';
 
 type Preview = { avatar: Avatar; track: Float32Array };
@@ -47,10 +48,7 @@ async function request(path: string, method = 'GET') {
     redirect: 'error',
     headers: { Authorization: 'Bearer ' + token },
   });
-  if (!res.ok)
-    throw Error(
-      'Studio request failed (' + res.status + '). Check pairing, file size and server status.',
-    );
+  if (!res.ok) throw new HttpError(res.status);
   return res;
 }
 async function perform(task: () => Promise<void>) {
@@ -59,7 +57,7 @@ async function perform(task: () => Promise<void>) {
   try {
     await task();
   } catch (e) {
-    set({ error: e instanceof Error ? e.message : 'Try again.' });
+    set({ error: explain(e, "Couldn't reach Studio. Check the server address and token, then try again.") });
   } finally {
     set({ busy: '' });
   }
@@ -68,7 +66,7 @@ export function build() {
   return perform(async () => {
     const result = await (await request('/status')).json();
     if (result.stage !== 'review')
-      throw Error('Studio could not reconstruct this capture. Check model files and retry.');
+      throw new Shown("Studio couldn't build an avatar from this capture yet. Finish the capture in Avatar Capture, then try again.");
     set({ busy: 'Verifying the avatar…' });
     const manifest = await (await request('/manifest.json')).text();
     const read = async (path: string) => (await request('/' + path)).arrayBuffer();
@@ -81,7 +79,7 @@ export function build() {
       });
     if (avatar.profile !== 'head-v4' || track.length !== 600 * 68 || !track.every((v) => v >= 0 && v <= 1)) {
       avatar.dispose();
-      throw Error('Studio returned something other than a Head v4 avatar with its motion track');
+      throw new Shown("Studio sent an avatar this preview can't show. Rebuild it in Avatar Capture.");
     }
     replace({
       phase: 'preview',

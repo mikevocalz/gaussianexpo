@@ -1,3 +1,4 @@
+import { HttpError } from '../ui/messages.ts';
 /** Upload selected JPEGs to a private receiver after confirmation. */
 
 export interface CaptureSampleRef {
@@ -33,7 +34,8 @@ export interface TransferResult {
   status?: number;
   /** Host-provided acknowledgement token, if any. */
   acknowledgement?: string;
-  error?: string;
+  /** What went wrong when no response arrived, for logging. Never shown as is. */
+  cause?: unknown;
 }
 
 /**
@@ -93,12 +95,12 @@ export async function uploadCaptureBundle(
       ...(signal ? { signal } : {}),
     });
     if (!response.ok) {
-      return { ok: false, status: response.status, error: `HTTP ${response.status}` };
+      return { ok: false, status: response.status };
     }
     const acknowledgement = verifiedReceipt(await response.json(), manifest.epoch);
     return { ok: true, status: response.status, acknowledgement };
   } catch (e) {
-    return { ok: false, error: String(e) };
+    return { ok: false, cause: e };
   }
 }
 
@@ -136,7 +138,7 @@ export async function personaRequest(
     ...(action === 'save' ? { body: JSON.stringify(appearance) } : {}),
   });
   if (action === 'discard' && (response.ok || response.status === 404)) return 'deleted';
-  if (!response.ok) throw new Error('Receiver returned HTTP ' + response.status);
+  if (!response.ok) throw new HttpError(response.status);
   const { state } = await response.json();
   if (action === 'save' && state !== 'saved') throw new Error('Save was not confirmed.');
   if (!['processing', 'review', 'failed', 'saved'].includes(state)) throw new Error('Invalid response.');

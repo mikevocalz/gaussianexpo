@@ -5,8 +5,10 @@ import { Studio } from './guided/Studio';
 import { StatusBar } from 'expo-status-bar';
 import { GaussianView, type Camera } from 'gaussianexpo';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useExample } from './store';
+import { Action } from './ui/Action';
+import { layout, space, type } from './ui/theme';
 
 const CAMERA: Camera = {
   position: { x: 0, y: 1.45, z: 2.2 },
@@ -31,7 +33,7 @@ function Demo() {
   const status = error ?? (isDrawn ? `${splatCount} splats` : 'Loading persona…');
 
   return (
-    <View style={styles.screen}>
+    <View style={layout.screen}>
       <StatusBar style="light" />
       <GaussianView
         style={StyleSheet.absoluteFill}
@@ -40,53 +42,37 @@ function Demo() {
         scene={persona?.scene}
         camera={CAMERA}
         onReady={setDrawn}
-        onError={(error) => fail(error.message)}
+        onError={fail}
       />
-      <Pressable
-        accessibilityRole="button"
-        style={[styles.button, { position: 'absolute', top: 64, right: 20 }]}
-        onPress={() => useMode.setState({ studio: true })}
-      >
-        <Text style={styles.buttonText}>Avatar Studio</Text>
-      </Pressable>
+      <View style={styles.header}>
+        <Action title="Avatar Studio" onPress={() => useMode.setState({ studio: true })} />
+      </View>
       <View style={styles.footer}>
-        <Text accessibilityLiveRegion="polite" style={[styles.status, error && styles.error]}>
+        <Text accessibilityLiveRegion="polite" style={[type.muted, styles.status, error && type.error]}>
           {status}
         </Text>
-        <Pressable
-          accessibilityRole="button"
+        <Action
+          title={areHandsVisible ? 'Hide hands' : 'Show hands'}
+          busy={!isDrawn && !error}
           disabled={!isDrawn}
           onPress={toggleHands}
-          style={({ pressed }) => [styles.button, (pressed || !isDrawn) && styles.dimmed]}
-        >
-          <Text style={styles.buttonText}>{areHandsVisible ? 'Hide hands' : 'Show hands'}</Text>
-        </Pressable>
+        />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#101014' },
+  header: { position: 'absolute', top: 64, right: space.lg - 4 },
   footer: {
     position: 'absolute',
     bottom: 48,
-    left: 24,
-    right: 24,
+    left: space.lg,
+    right: space.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 16,
+    gap: space.md,
   },
-  status: { flexShrink: 1, color: '#c9c9d1', fontSize: 15 },
-  error: { color: '#ff9a8a' },
-  button: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    borderRadius: 8,
-    backgroundColor: '#f2f2f5',
-  },
-  dimmed: { opacity: 0.5 },
-  buttonText: { color: '#101014', fontSize: 15, fontWeight: '600' },
+  status: { flexShrink: 1 },
 });

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- `npm run bench` times the per-frame work of a bound persona at the bundle policy's caps of 150k, 300k and 400k splats: rig evaluation, splat binding, placement on the posed mesh and depth sorting. It uses the real GNM pack and needs no benchmark dependency.
 - An XR app's own renderer can draw a driven persona. Native code finds `gaussianexpo_splat_api` with `dlsym`, opens an export on a scene's `id`, and writes its posed splats each frame into a 64-byte-per-splat storage buffer, placed in the world. It writes nothing when nothing moved. The C ABI adds `gaussian_export_create`, `gaussian_export_write`, `gaussian_export_invalidate` and `gaussian_export_destroy`, and `GAUSSIAN_ABI_VERSION` is now 10. See [Splat export](docs/splat-export.md).
 - Add [colocated voice and optional ACE speech baking](docs/COLOCATED_SPEECH.md) for OpenXR Head v4.
 - Pin Google Head Prediction source and checkpoint revisions, validate local Body v4, fit selected video views alongside photos and read paired Ava256 FLAME/GNM evaluation frames.
@@ -19,6 +20,7 @@
 - Add an optional [cloud reconstruction worker](docs/CLOUD_RECONSTRUCTION.md) with approved-only bundle delivery for spatial clients.
 
 ### Changed
+- The example app shares one set of design tokens and one button, never shows raw error text, asks for upload consent on its own screen with an equal way to decline, names the upload and fit stages, shows a failed fit with one retry, and announces busy states to screen readers. See the [UX record](docs/ux/README.md). The example's `npm test` runs its tests in CI.
 
 - **Breaking:** `GnmRig.setExpression`, `setRotations` and `setTranslation` are replaced by `GnmRig.commitFrame({ expression?, rotations?, translation? })`. It stores every field under one lock, so a rendered frame can no longer pair a new expression with an old pose. Omitted fields keep their last value. The C ABI swaps `gaussian_rig_set_expression`, `gaussian_rig_set_rotations` and `gaussian_rig_set_translation` for `gaussian_rig_commit_frame`, and `GAUSSIAN_ABI_VERSION` is now 3.
 - **Breaking:** `GaussianView`'s `onError` now receives an `Error` instead of a string. Every native error message starts with a stable code (`[E_INVALID_ARGUMENT]`, `[E_FILE_INVALID]`, `[E_RELEASED]`, `[E_GPU_LOST]` or `[E_INTERNAL]`), and the new `getGaussianErrorCode(error)` reads it. In the C ABI, `GaussianStatus::Error` is replaced by one status per code, and `GAUSSIAN_ABI_VERSION` is now 4.

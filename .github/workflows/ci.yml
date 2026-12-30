@@ -84,7 +84,7 @@ jobs:
           sudo apt-get update && sudo apt-get install --yes mesa-vulkan-drivers
           npm ci --ignore-scripts
           REQUIRE_GPU=1 npm test
-      - run: npm ci && npm run typecheck
+      - run: npm ci && npm run typecheck && npm test
         working-directory: example
 
   android:

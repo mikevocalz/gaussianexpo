@@ -25,10 +25,13 @@ export declare class Avatar extends HybridObject {
    */
   static load(source: BundleSource, options: LoadAvatarOptions): Promise<Avatar>;
 
+  /** Which rig the bundle carries, derived from its expression and joint counts. */
   readonly profile: AvatarProfile;
   /** Pass to {@linkcode GaussianView}. */
   readonly scene: GaussianScene;
+  /** The rig. While a driver exists, write to it only through {@linkcode Avatar.createDriver}. */
   readonly rig: GnmRig;
+  /** The scene's attachment to the rig: fit distance and region opacity. */
   readonly binding: RigBinding;
 
   /**

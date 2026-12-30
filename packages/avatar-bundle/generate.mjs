@@ -15,6 +15,57 @@ const fields = {
     targets: 'Targets', refresh: 'Refresh', 'dynamic?': 'Dynamic', 'faceTracks?': 'Payload'
   }
 }
+// TypeScript documentation only. The schema and serde output do not depend on it.
+const docs = {
+  Payload: 'A bundle file, checked by length and digest before it is decoded.',
+  'Payload.bytes': 'Exact length in bytes.',
+  'Payload.sha256': 'Lowercase hex SHA-256 of the file.',
+  Vector: 'A position or offset in metres.',
+  'Vector.x': 'Right.', 'Vector.y': 'Up.', 'Vector.z': 'Toward the viewer.',
+  Rotation: 'A unit quaternion.',
+  'Rotation.x': 'Vector part, x.', 'Rotation.y': 'Vector part, y.', 'Rotation.z': 'Vector part, z.', 'Rotation.w': 'Scalar part.',
+  Placement: 'A similarity transform applied as scale, then rotation, then translation.',
+  'Placement.scale': 'Uniform scale. Must be positive.',
+  'Placement.rotation': 'Rotation after scaling.',
+  'Placement.translation': 'Translation in metres, applied last.',
+  Target: 'How one platform should render the bundle.',
+  'Target.backend': 'The renderer the target uses.',
+  'Target.splatBudget': 'Most splats this target draws. Above zero.',
+  'Target.shDegree': 'Spherical-harmonic degree the target samples. The cloud must have at least this.',
+  'Target.bufferPadding': 'Buffer alignment in bytes. 256 on visionOS27.',
+  Targets: 'One entry per supported platform.',
+  'Targets.visionOS27': 'Apple Vision Pro on visionOS 27, with RealityKit.',
+  'Targets.androidXR': 'Android XR headsets, with OpenXR and Vulkan.',
+  'Targets.standalone': 'Phones and desktops, with Metal or Vulkan.',
+  Refresh: 'The reconstruction revision and its optional accumulated state.',
+  'Refresh.version': 'Revision number of the reconstruction.',
+  'Refresh.accumulation': 'How the optional sums were accumulated.',
+  'Refresh.sums': 'Opaque sidecar state. Appears together with decoderSha256.',
+  'Refresh.decoderSha256': 'Digest of the decoder that wrote sums.',
+  Dynamic: 'Expression residuals stored as UV textures, read by tools rather than by Avatar.load.',
+  'Dynamic.profile': 'The expression profile the residuals follow.',
+  'Dynamic.rank': 'Number of basis rows. Above zero.',
+  'Dynamic.width': 'Texture width in texels.',
+  'Dynamic.height': 'Texture height in texels.',
+  'Dynamic.index': 'dynamic/index.bin: one uint32 texel index per splat.',
+  'Dynamic.basis': 'dynamic/basis.bin: float32 rows of position, colour and opacity deltas.',
+  'Dynamic.graph': 'dynamic/model.onnx: optional expression graph.',
+  AvatarManifest: 'manifest.json of an Avatar Bundle v1. See docs/AVATAR_BUNDLE.md for the rules beyond each field.',
+  'AvatarManifest.version': 'Always 1.',
+  'AvatarManifest.provenance': 'Who or what produced the bundle. Not empty.',
+  'AvatarManifest.source': 'How the cloud was made.',
+  'AvatarManifest.format': 'Encoding of the cloud file.',
+  'AvatarManifest.upAxis': 'Up axis the cloud was authored with.',
+  'AvatarManifest.splatCount': 'Splats in the cloud. Above zero, and within the selected target\'s budget.',
+  'AvatarManifest.shDegree': 'Spherical-harmonic degree of the cloud.',
+  'AvatarManifest.splats': 'The cloud: splats.ply or splats.spz.',
+  'AvatarManifest.rig': 'rig.gnmpack.',
+  'AvatarManifest.alignment': 'Places the cloud on the rig when binding.',
+  'AvatarManifest.targets': 'Rendering settings per platform.',
+  'AvatarManifest.refresh': 'Reconstruction revision.',
+  'AvatarManifest.dynamic': 'Optional expression residuals.',
+  'AvatarManifest.faceTracks': 'face_tracks.bin: reserved opaque bytes.',
+}
 const enums = {
   'AvatarManifest.version': [1], source: ['single-image', 'prebuilt'], format: ['ply','spz'],
   upAxis: ['y-down','y-up'], accumulation: ['visibility-angle-weighted-uv-sums'],
@@ -46,7 +97,7 @@ fn sha256(value: &str, path: &str) -> Result<(), String> {
 for (const [name, props] of Object.entries(fields)) {
   const def = { type:'object', additionalProperties:false, required:[], properties:{} }
   schema.$defs[name] = def
-  ts += '\nexport interface ' + name + ' {\n'
+  ts += '\n' + (docs[name] ? '/** ' + docs[name] + ' */\n' : '') + 'export interface ' + name + ' {\n'
   let checks = ''
   rs += '\n#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]\n#[serde(deny_unknown_fields)]\npub struct '+name+' {\n'
   for (const [key,t] of Object.entries(props)) {
@@ -58,6 +109,7 @@ for (const [name, props] of Object.entries(fields)) {
     if (!opt) def.required.push(k)
     def.properties[k] = rule
     const typ = values?.map(x=>JSON.stringify(x)).join(' | ') ?? ({u32:'number',float:'number'}[t] ?? t)
+    if (docs[name+'.'+k]) ts += '  /** '+docs[name+'.'+k]+' */\n'
     ts += '  '+key+': '+typ+';\n'
     const snake = k.replace(/[A-Z]/g, x=>'_'+x.toLowerCase())
     const rt = {string:'String',float:'f64'}[t] ?? t

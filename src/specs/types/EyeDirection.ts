@@ -3,6 +3,8 @@
  * @see {@linkcode GazeSample}
  */
 export interface EyeDirection {
+  /** Turn about +Y. Positive turns +Z toward +X. */
   yawRadians: number;
+  /** Turn up or down. Positive looks up. */
   pitchRadians: number;
 }

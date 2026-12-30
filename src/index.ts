@@ -25,6 +25,7 @@ export { GaussianView, type GaussianViewProps } from './GaussianView';
 export { GaussianScene } from './specs/GaussianScene.nitro';
 export type { Alignment } from './specs/types/Alignment';
 export type { Camera } from './specs/types/Camera';
+export type { Color } from './specs/types/Color';
 export type { LoadOptions } from './specs/types/LoadOptions';
 export type { PersonaRegion } from './specs/types/PersonaRegion';
 export type { Quaternion } from './specs/types/Quaternion';

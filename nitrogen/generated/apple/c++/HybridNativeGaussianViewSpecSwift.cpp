@@ -34,6 +34,14 @@ namespace margelo::nitro::gaussianexpo {
     return _swiftPart.setCamera(camera);
   }
 
+  swift::Optional<::GaussianExpo::Color> HybridNativeGaussianViewSpecSwift::getBackground() {
+    return _swiftPart.getBackground();
+  }
+
+  void HybridNativeGaussianViewSpecSwift::setBackground(const swift::Optional<::GaussianExpo::Color>& background) {
+    return _swiftPart.setBackground(background);
+  }
+
   swift::Optional<Callback<void()>> HybridNativeGaussianViewSpecSwift::getOnReady() {
     return _swiftPart.getOnReady();
   }
@@ -66,6 +74,7 @@ namespace margelo::nitro::gaussianexpo {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerHybridProperty("sceneId", &HybridNativeGaussianViewSpecSwift::getSceneId, &HybridNativeGaussianViewSpecSwift::setSceneId);
       clazz.registerHybridProperty("camera", &HybridNativeGaussianViewSpecSwift::getCamera, &HybridNativeGaussianViewSpecSwift::setCamera);
+      clazz.registerHybridProperty("background", &HybridNativeGaussianViewSpecSwift::getBackground, &HybridNativeGaussianViewSpecSwift::setBackground);
       clazz.registerHybridProperty("onReady", &HybridNativeGaussianViewSpecSwift::getOnReady, &HybridNativeGaussianViewSpecSwift::setOnReady);
       clazz.registerHybridProperty("onError", &HybridNativeGaussianViewSpecSwift::getOnError, &HybridNativeGaussianViewSpecSwift::setOnError);
     });

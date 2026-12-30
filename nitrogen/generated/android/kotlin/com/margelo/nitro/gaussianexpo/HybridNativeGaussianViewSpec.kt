@@ -45,6 +45,12 @@ abstract class HybridNativeGaussianViewSpec: HybridView() {
   @get:Keep
   @set:DoNotStrip
   @set:Keep
+  abstract var background: Color?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
   abstract var onReady: Callback<() -> Unit>?
 
   @get:DoNotStrip

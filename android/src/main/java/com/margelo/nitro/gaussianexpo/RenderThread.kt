@@ -18,6 +18,7 @@ internal class RenderThread(
   private var view: EngineView? = null
   private var sceneId: Int? = null
   private var camera: Camera? = null
+  private var background: Color? = null
   private var awaitingFirstFrame = false
   private var isActive = true
   private var isScheduled = false
@@ -35,6 +36,7 @@ internal class RenderThread(
     // One at a time, so that a bad camera or a released scene does not lose the view.
     reporting { view?.resize(width, height) }
     reporting { view?.setCamera(camera) }
+    reporting { view?.setBackground(background) }
     showScene()
     schedule()
   }
@@ -49,7 +51,7 @@ internal class RenderThread(
     reporting { view?.resize(width, height) }
   }
 
-  fun update(sceneId: Int?, camera: Camera?) = handler.post {
+  fun update(sceneId: Int?, camera: Camera?, background: Color?) = handler.post {
     if (this.sceneId != sceneId) {
       this.sceneId = sceneId
       awaitingFirstFrame = sceneId != null
@@ -58,6 +60,10 @@ internal class RenderThread(
     if (this.camera != camera) {
       this.camera = camera
       reporting { view?.setCamera(camera) }
+    }
+    if (this.background != background) {
+      this.background = background
+      reporting { view?.setBackground(background) }
     }
   }
 

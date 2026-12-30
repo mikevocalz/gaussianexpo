@@ -83,30 +83,31 @@ Use new Float32Array(count) and pass its .buffer. For joint index i, rotation be
 
 ## GaussianView
 
-A native React component that draws the scene with the platform GPU backend. The area behind splats is transparent.
+A native React component that draws the scene with the platform GPU backend. The area behind splats is transparent unless `background` is set.
 
-GaussianViewProps accepts React Native style and testID, and adds:
+GaussianViewProps accepts React Native `style`, `testID` and every accessibility prop (`accessibilityLabel`, `accessibilityRole`, `accessible`, `role`, `aria-*` and the rest). Screen readers cannot see the splats, so give the view an `accessibilityLabel` that names the persona. It adds:
 
 | Prop | Type | Meaning |
 | --- | --- | --- |
 | scene? | GaussianScene | Scene to draw; omit to show an empty view |
 | camera? | Camera | Perspective camera; omitted means automatic front framing |
+| background? | Color | Straight-alpha `red`, `green`, `blue` and `alpha`, each from 0 to 1; omitted means transparent. Out of range reports `E_INVALID_ARGUMENT` through onError |
 | onReady? | () => void | Called after the first frame of each scene |
 | onError? | (error: Error) => void | Scene, camera or GPU error. Read the cause with getGaussianErrorCode(error) |
 
 ### Camera
 
-The exported `Camera` type has `position` and `target` vectors, `verticalFov` in radians, and `near` and `far` clip distances.
+The exported `Camera` type has `position` and `target` vectors, an optional `up` vector (default +Y), `verticalFovRadians`, and `nearM` and `farM` clip distances in metres.
 
-Coordinates: +X right, +Y up and +Z toward the viewer. verticalFov must be between 0 and π radians; near must be positive and far greater than near. Position and target must describe a valid view direction.
+Coordinates: +X right, +Y up and +Z toward the viewer. `verticalFovRadians` must be between 0 and π; `nearM` must be positive and `farM` greater than `nearM`. Position and target must describe a valid view direction, and `up` must not point along it.
 
 ~~~ts
 const camera: Camera = {
   position: { x: 0, y: 1.45, z: 2.2 },
   target: { x: 0, y: 1.38, z: 0 },
-  verticalFov: 0.8,
-  near: 0.05,
-  far: 10,
+  verticalFovRadians: 0.8,
+  nearM: 0.05,
+  farM: 10,
 };
 ~~~
 
@@ -119,11 +120,18 @@ const camera: Camera = {
 | --- | --- |
 | E_INVALID_ARGUMENT | A value was the wrong length, out of range or not finite |
 | E_FILE_INVALID | A splat or rig file could not be decoded |
-| E_RELEASED | The scene or rig was already released |
+| E_RELEASED | The scene, rig or driver was already released |
 | E_GPU_LOST | The GPU could not be opened or stopped working. The view stays blank |
 | E_INTERNAL | The engine hit a bug. Report the message |
 | E_BINDING_STALE | A newer bind replaced the binding, or the rig's identity changed. Bind again |
 | E_REGION_UNAVAILABLE | The bound rig has no such region |
+| E_MANIFEST_INVALID | A bundle's `manifest.json` is not valid Avatar Bundle v1 |
+| E_ASSET_READ | `BundleSource.read` rejected or delivered the wrong length |
+| E_HASH_MISMATCH | An asset's SHA-256 differs from the manifest |
+| E_CLOUD_TOO_LARGE | The cloud has more splats than the target allows |
+| E_PROFILE_UNSUPPORTED | The rig is neither Head v4 nor Body v4 |
+| E_RIG_OWNED | An `AvatarDriver` owns the rig |
+| E_TIME_REWOUND | `DriverInput.timeSeconds` went backwards without `reset` |
 
 - Native rendering errors are reported through onError. If a scene exceeds the device’s buffer limit, the view keeps its last accepted scene; select a smaller scene without remounting. If the GPU fails, the view opens a new surface once and carries on. If that fails too, onError receives `E_GPU_LOST` once and the view stays blank until you set a different scene or remount it.
 - Successful decode does not guarantee the cloud is correctly oriented or aligned to a rig.

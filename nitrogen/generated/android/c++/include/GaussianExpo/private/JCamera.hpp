@@ -10,6 +10,8 @@
 #include <fbjni/fbjni.h>
 #include <NitroModules/JSIConverter.hpp>
 #include <GaussianExpo/private/JVector3.hpp>
+#include <NitroModules/JNIConverter+Optional.hpp>
+#include <NitroModules/JSIConverter+JOptional.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 
@@ -21,10 +23,10 @@ namespace margelo::nitro::gaussianexpo {
   struct JCamera final : public jni::JavaClass<JCamera> {
     static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/gaussianexpo/Camera;";
 
-    static jni::local_ref<JCamera> create(jni::alias_ref<JVector3> position, jni::alias_ref<JVector3> target, jdouble verticalFov, jdouble near, jdouble far) {
+    static jni::local_ref<JCamera> create(jni::alias_ref<JVector3> position, jni::alias_ref<JVector3> target, jni::alias_ref<JOptional<JVector3>> up, jdouble verticalFovRadians, jdouble nearM, jdouble farM) {
       static const auto clazz = javaClassStatic();
-      static const auto create = clazz->getStaticMethod<JCamera(jni::alias_ref<JVector3>, jni::alias_ref<JVector3>, jdouble, jdouble, jdouble)>("fromCpp");
-      return create(clazz, position, target, verticalFov, near, far);
+      static const auto create = clazz->getStaticMethod<JCamera(jni::alias_ref<JVector3>, jni::alias_ref<JVector3>, jni::alias_ref<JOptional<JVector3>>, jdouble, jdouble, jdouble)>("fromCpp");
+      return create(clazz, position, target, up, verticalFovRadians, nearM, farM);
     }
 
     jni::local_ref<JVector3> getPosition() const {
@@ -37,18 +39,23 @@ namespace margelo::nitro::gaussianexpo {
       return getFieldValue(field);
     }
 
-    jdouble getVerticalFov() const {
-      static const auto field = javaClassStatic()->getField<jdouble>("verticalFov");
+    jni::local_ref<JOptional<JVector3>> getUp() const {
+      static const auto field = javaClassStatic()->getField<JOptional<JVector3>>("up");
       return getFieldValue(field);
     }
 
-    jdouble getNear() const {
-      static const auto field = javaClassStatic()->getField<jdouble>("near");
+    jdouble getVerticalFovRadians() const {
+      static const auto field = javaClassStatic()->getField<jdouble>("verticalFovRadians");
       return getFieldValue(field);
     }
 
-    jdouble getFar() const {
-      static const auto field = javaClassStatic()->getField<jdouble>("far");
+    jdouble getNearM() const {
+      static const auto field = javaClassStatic()->getField<jdouble>("nearM");
+      return getFieldValue(field);
+    }
+
+    jdouble getFarM() const {
+      static const auto field = javaClassStatic()->getField<jdouble>("farM");
       return getFieldValue(field);
     }
   };

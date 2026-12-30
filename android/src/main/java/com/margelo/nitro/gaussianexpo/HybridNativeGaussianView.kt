@@ -29,6 +29,7 @@ class HybridNativeGaussianView(
 
   override var sceneId: Double? = null
   override var camera: Camera? = null
+  override var background: Color? = null
 
   @Volatile
   override var onReady: Callback<() -> Unit>? = null
@@ -41,7 +42,7 @@ class HybridNativeGaussianView(
   }
 
   override fun afterUpdate() {
-    renderThread.update(sceneId?.toInt(), camera)
+    renderThread.update(sceneId?.toInt(), camera, background)
   }
 
   override fun onDropView() {

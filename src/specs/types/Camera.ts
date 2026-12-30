@@ -4,10 +4,13 @@ import type { Vector3 } from './Vector3';
 export interface Camera {
   position: Vector3;
   target: Vector3;
-  /** Vertical field of view in radians. */
-  verticalFov: number;
-  /** Near plane distance. */
-  near: number;
-  /** Far plane distance. */
-  far: number;
+  /**
+   * The direction that appears upward on screen. It must not point along the line from
+   * `position` to `target`.
+   * @default { x: 0, y: 1, z: 0 }
+   */
+  up?: Vector3;
+  verticalFovRadians: number;
+  nearM: number;
+  farM: number;
 }

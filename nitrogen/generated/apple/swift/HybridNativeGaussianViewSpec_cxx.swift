@@ -145,6 +145,15 @@ public final class HybridNativeGaussianViewSpec_cxx {
     __implementation.camera = camera
   }
 
+  public final func getBackground() -> Color? {
+    let value = __implementation.background
+    return value
+  }
+
+  public final func setBackground(background: Color?) -> Void {
+    __implementation.background = background
+  }
+
   public final func getOnReady() -> (margelo.nitro.gaussianexpo.swift_bridge.Callback_void)? {
     let value = __implementation.onReady
     return value.map { $0.toCpp() }

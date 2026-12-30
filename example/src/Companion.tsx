@@ -21,7 +21,8 @@ export function Companion({ showBustGlow = false }: { showBustGlow?: boolean }) 
   return <View style={styles.screen}>
     {selected ? <>
       {showBustGlow && <BustBackdrop />}
-      <GaussianView camera={{ position:{x:0,y:0,z:.85},target:{x:0,y:-.04,z:0},verticalFov:1,near:.05,far:10 }} style={StyleSheet.absoluteFill} scene={selected.scene}
+      <GaussianView camera={{ position:{x:0,y:0,z:.85},target:{x:0,y:-.04,z:0},verticalFovRadians:1,nearM:.05,farM:10 }} style={StyleSheet.absoluteFill} scene={selected.scene}
+        accessibilityRole="image" accessibilityLabel={`Persona showing ${selected.steps[index]?.replace(/_/g, ' ') ?? 'an expression'}`}
         onError={error => update({ message: error.message })} />
       <View style={styles.footer}>
         <Text style={styles.text}>{message || selected.steps[index]?.replace(/_/g, ' ')}</Text>

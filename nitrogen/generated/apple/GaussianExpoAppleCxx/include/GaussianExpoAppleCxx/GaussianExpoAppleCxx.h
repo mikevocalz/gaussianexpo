@@ -16,6 +16,8 @@ namespace swift { template <class T> class Optional; }
 namespace GaussianExpo { class Vector3; }
 // Forward declaration of `Camera` to properly resolve imports.
 namespace GaussianExpo { class Camera; }
+// Forward declaration of `Color` to properly resolve imports.
+namespace GaussianExpo { class Color; }
 #include <NitroModules/Callback.hpp>
 #include <exception>
 #include <NitroModules/Result.hpp>

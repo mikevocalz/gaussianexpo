@@ -24,6 +24,7 @@ namespace margelo::nitro::gaussianexpo::views {
     react::ViewProps(context, sourceProps, rawProps, filterObjectKeys),
     sceneId(nitro::ReactProp<swift::Optional<double>>::fromRawValue("NativeGaussianView", "sceneId", rawProps, sourceProps.sceneId)),
     camera(nitro::ReactProp<swift::Optional<::GaussianExpo::Camera>>::fromRawValue("NativeGaussianView", "camera", rawProps, sourceProps.camera)),
+    background(nitro::ReactProp<swift::Optional<::GaussianExpo::Color>>::fromRawValue("NativeGaussianView", "background", rawProps, sourceProps.background)),
     onReady(nitro::ReactProp<swift::Optional<Callback<void()>>>::fromRawValue("NativeGaussianView", "onReady", rawProps, sourceProps.onReady)),
     onError(nitro::ReactProp<swift::Optional<Callback<void(const std::exception_ptr&)>>>::fromRawValue("NativeGaussianView", "onError", rawProps, sourceProps.onError)),
     hybridRef(nitro::ReactProp<std::optional<Callback<void(const std::shared_ptr<HybridObject>& /* ref */)>>>::fromRawValue("NativeGaussianView", "hybridRef", rawProps, sourceProps.hybridRef)) {
@@ -36,6 +37,7 @@ namespace margelo::nitro::gaussianexpo::views {
     switch (hashString(propName)) {
       case hashString("sceneId"): return true;
       case hashString("camera"): return true;
+      case hashString("background"): return true;
       case hashString("onReady"): return true;
       case hashString("onError"): return true;
       case hashString("hybridRef"): return true;

@@ -1206,7 +1206,8 @@ pub unsafe extern "C" fn gaussian_view_set_camera(
     unsafe { with_view(view, set) }
 }
 
-/// Sets the colour behind the splats, with straight alpha in `[0, 1]`.
+/// Sets the colour behind the splats, with straight alpha. Each component must be from 0 to 1;
+/// otherwise nothing changes and the call returns `InvalidArgument`.
 ///
 /// # Safety
 /// `view` must be a live view that no other thread is using.
@@ -1219,11 +1220,23 @@ pub unsafe extern "C" fn gaussian_view_set_background(
     alpha: f32,
 ) -> GaussianStatus {
     let set = |view: &mut View| {
-        view.set_background(Vec4::new(red, green, blue, alpha));
+        view.set_background(color([red, green, blue, alpha])?);
         Ok(())
     };
     // SAFETY: guaranteed by the caller.
     unsafe { with_view(view, set) }
+}
+
+/// A straight-alpha colour with every component from 0 to 1.
+fn color(components: [f32; 4]) -> Result<Vec4, Failure> {
+    match components.iter().position(|c| !(0.0..=1.0).contains(c)) {
+        Some(i) => Err(invalid(format_args!(
+            "background {} must be from 0 to 1, not {}",
+            ["red", "green", "blue", "alpha"][i],
+            components[i]
+        ))),
+        None => Ok(Vec4::from_array(components)),
+    }
 }
 
 /// Draws a frame if anything changed. Call once per display refresh.
@@ -1484,5 +1497,23 @@ mod tests {
         // SAFETY: the driver came from `gaussian_driver_create` and is not used again.
         unsafe { gaussian_driver_destroy(driver) };
         gaussian_rig_release(rig);
+    }
+
+    #[test]
+    fn backgrounds_are_checked_colours() {
+        assert_eq!(color([0.0, 0.5, 1.0, 0.25]).unwrap(), Vec4::new(0.0, 0.5, 1.0, 0.25));
+        for (components, name) in [
+            ([1.5, 0.0, 0.0, 1.0], "red"),
+            ([0.0, 0.0, f32::NAN, 1.0], "blue"),
+            ([0.0, 0.0, 0.0, -0.1], "alpha"),
+        ] {
+            let failure = color(components).unwrap_err();
+            assert_eq!(failure.status, GaussianStatus::InvalidArgument);
+            assert!(
+                failure.message.contains(&format!("background {name} must be from 0 to 1")),
+                "{}",
+                failure.message
+            );
+        }
     }
 }

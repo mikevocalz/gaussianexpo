@@ -804,7 +804,8 @@ enum GaussianStatus gaussian_view_set_camera(struct GaussianView *view,
                                              const struct GaussianCamera *camera);
 
 /**
- * Sets the colour behind the splats, with straight alpha in `[0, 1]`.
+ * Sets the colour behind the splats, with straight alpha. Each component must be from 0 to 1;
+ * otherwise nothing changes and the call returns `InvalidArgument`.
  *
  * # Safety
  * `view` must be a live view that no other thread is using.

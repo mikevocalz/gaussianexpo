@@ -44,6 +44,7 @@ final class LayerRenderer: @unchecked Sendable {
   func update(
     scene: UInt32,
     camera: Camera?,
+    background: Color?,
     onReady: (any Callback<(), Void>)?,
     onError: (any Callback<(any Error), Void>)?
   ) {
@@ -60,6 +61,10 @@ final class LayerRenderer: @unchecked Sendable {
         awaitsFirstFrame = report(gaussian_view_set_scene(view, scene)) && scene != 0
       }
       setCamera(camera, on: view)
+      let color = background ?? Color(red: 0, green: 0, blue: 0, alpha: 0)
+      report(
+        gaussian_view_set_background(
+          view, Float(color.red), Float(color.green), Float(color.blue), Float(color.alpha)))
     }
   }
 
@@ -90,13 +95,14 @@ final class LayerRenderer: @unchecked Sendable {
       report(gaussian_view_set_camera(view, nil))
       return
     }
+    let up = camera.up ?? Vector3(x: 0, y: 1, z: 0)
     var engineCamera = GaussianCamera(
       eye: (Float(camera.position.x), Float(camera.position.y), Float(camera.position.z)),
       target: (Float(camera.target.x), Float(camera.target.y), Float(camera.target.z)),
-      up: (0, 1, 0),
-      vertical_fov: Float(camera.verticalFov),
-      near: Float(camera.near),
-      far: Float(camera.far)
+      up: (Float(up.x), Float(up.y), Float(up.z)),
+      vertical_fov: Float(camera.verticalFovRadians),
+      near: Float(camera.nearM),
+      far: Float(camera.farM)
     )
     report(gaussian_view_set_camera(view, &engineCamera))
   }

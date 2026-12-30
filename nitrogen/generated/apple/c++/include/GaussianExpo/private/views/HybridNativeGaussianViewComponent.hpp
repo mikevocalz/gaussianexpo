@@ -25,6 +25,7 @@
 
 #include <GaussianExpo/private/Vector3-Swift.hpp>
 #include <GaussianExpo/private/Camera-Swift.hpp>
+#include <GaussianExpo/private/Color-Swift.hpp>
 #include <NitroModules/Callback.hpp>
 #include <exception>
 #include <memory>
@@ -55,6 +56,7 @@ namespace margelo::nitro::gaussianexpo::views {
   public:
     nitro::ReactProp<swift::Optional<double>> sceneId;
     nitro::ReactProp<swift::Optional<::GaussianExpo::Camera>> camera;
+    nitro::ReactProp<swift::Optional<::GaussianExpo::Color>> background;
     nitro::ReactProp<swift::Optional<Callback<void()>>> onReady;
     nitro::ReactProp<swift::Optional<Callback<void(const std::exception_ptr&)>>> onError;
     nitro::ReactProp<std::optional<Callback<void(const std::shared_ptr<HybridObject>& /* ref */)>>> hybridRef;
@@ -63,6 +65,7 @@ namespace margelo::nitro::gaussianexpo::views {
     bool hasSameProps(const HybridNativeGaussianViewProps& other) const noexcept {
       return sceneId.hasSameValue(other.sceneId) &&
              camera.hasSameValue(other.camera) &&
+             background.hasSameValue(other.background) &&
              onReady.hasSameValue(other.onReady) &&
              onError.hasSameValue(other.onError) &&
              hybridRef.hasSameValue(other.hybridRef);
@@ -72,6 +75,7 @@ namespace margelo::nitro::gaussianexpo::views {
     bool hasAnyProvidedProps() const noexcept {
       return sceneId.isProvided() ||
              camera.isProvided() ||
+             background.isProvided() ||
              onReady.isProvided() ||
              onError.isProvided() ||
              hybridRef.isProvided();

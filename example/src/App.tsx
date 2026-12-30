@@ -11,9 +11,9 @@ import { useExample } from './store';
 const CAMERA: Camera = {
   position: { x: 0, y: 1.45, z: 2.2 },
   target: { x: 0, y: 1.38, z: 0 },
-  verticalFov: 0.8,
-  near: 0.05,
-  far: 10,
+  verticalFovRadians: 0.8,
+  nearM: 0.05,
+  farM: 10,
 };
 
 const useMode = create(() => ({ studio: false }));
@@ -35,6 +35,8 @@ function Demo() {
       <StatusBar style="light" />
       <GaussianView
         style={StyleSheet.absoluteFill}
+        accessibilityRole="image"
+        accessibilityLabel="Animated mannequin persona"
         scene={persona?.scene}
         camera={CAMERA}
         onReady={setDrawn}

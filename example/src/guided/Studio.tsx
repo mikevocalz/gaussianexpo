@@ -29,6 +29,8 @@ function Preview() {
       </Text>
       <GaussianView
         style={{ height: 350 }}
+        accessibilityRole="image"
+        accessibilityLabel="Preview of your captured head"
         scene={preview?.avatar.scene}
         onReady={() => set({ ready: true })}
         onError={(error) => set({ error: error.message, ready: false })}

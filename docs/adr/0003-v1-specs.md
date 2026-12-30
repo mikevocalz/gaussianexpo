@@ -161,6 +161,8 @@ Slice 5 differs from this record in four ways:
 
 The `head-v4` face channel order is the `XR_ANDROID_face_tracking` order. Studio requires a rig's 68 channel names to equal the `OPENXR` list in `sidecar/studio.py`, and that list matches `CanonicalBlendshape` in `crates/gaussian-xr` name for name. So Android XR face weights pass to `FaceSample.weights` unchanged for `head-v4`; `body-v4` still needs `OpenXrToGnmProjection`.
 
+Slice 6 matches this record. `background` is checked natively: each component must be from 0 to 1.
+
 ## Consequences
 
 - Easier: one loader, one writer, and errors an app can switch on.

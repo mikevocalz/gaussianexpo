@@ -1,6 +1,6 @@
 # ADR 0002: Merge the Phase 0 draft PRs before hardware verification
 
-**Status:** Proposed
+**Status:** Accepted (owner approved 2026-12-30). #14, #22 and #23 merged on these terms; hardware checks tracked in #27.
 **Date:** 2026-12-30
 **Deciders:** repository owner
 

@@ -43,7 +43,8 @@ same-basis additive PCA detail vector. Pass None on tracking-only frames.
 On rejection apply the host's tracking-loss policy. A neutral frame with a
 full detail vector also supports direct coefficient playback. The existing
 Nitro GnmRig.commitFrame accepts the resulting 383 float32 values as
-`expression`, an exact 1532-byte ArrayBuffer for Body v4. Never pass a raw 68-value frame.
+`expression`, an exact 1532-byte ArrayBuffer for Body v4. Never pass a raw 68-value frame to a Body v4 rig.
+`expressionTrack` sizes frames from `rig.expressionCount`: 68 floats for a Studio Head v4 rig, 383 for Body v4. Any other rig throws.
 The projection still has at most 68 independent tracking dimensions. Validate
 the projection against the loaded rig's basis and coefficient ordering.
 A matching length alone cannot establish HEAD/BODY compatibility.

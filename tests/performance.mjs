@@ -49,3 +49,19 @@ test('Head playback uses separate Nitro buffers, seeks and releases the face', (
   track[0] = NaN;
   assert.throws(() => createHeadSpeechPlayer(rig(a), track.buffer));
 });
+
+test('speech playback takes its frame size from the rig, so Body v4 plays 383 channels', () => {
+  const frames = [];
+  const body = {identityCount:0, expressionCount:383,
+    commitFrame: frame => frames.push(new Float32Array(frame.expression))};
+  const track = new Float32Array(383 * 2);
+  track[382] = .25;
+  track[383 + 382] = .75;
+  const player = createHeadSpeechPlayer(body, track.buffer);
+  assert.equal(player.frames, 2);
+  player.frame(0);
+  player.frame(1 / 30);
+  assert.deepEqual(frames.map(f => [f.length, f[382]]), [[383, .25], [383, .75]]);
+  assert.throws(() => createHeadSpeechPlayer(body, new Float32Array(68).buffer), /frames/);
+  assert.throws(() => createHeadSpeechPlayer({...body, expressionCount: 10}, new ArrayBuffer(40)), /expression count 10/);
+});

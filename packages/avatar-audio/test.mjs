@@ -139,3 +139,17 @@ test('group chat keeps unlocalized and remote members audible at virtual seats',
   room.dispose();
   assert.equal(other.dest,null);
 });
+
+test('expression playback takes its frame size from the rig: Studio Head v4 has 68 channels', () => {
+  const {context}=scene();
+  const calls=[];
+  const head={expressionCount:68,commitFrame:f=>calls.push(f.expression)};
+  const frames=[new Float32Array(68).fill(.5).buffer];
+  const track=expressionTrack(context,head,frames,30,2);
+  track.tick();
+  assert.equal(calls[0],frames[0]);
+  track.stop();
+  assert.equal(calls[1].byteLength,272);
+  assert.throws(()=>expressionTrack(context,head,[new ArrayBuffer(1532)],30,2),/Head v4/);
+  assert.throws(()=>expressionTrack(context,{...head,expressionCount:10},[new ArrayBuffer(40)],30,2),/expression count 10/);
+});

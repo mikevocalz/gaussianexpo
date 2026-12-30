@@ -104,8 +104,8 @@ export async function ingestAvatarBundle(
     async (scene, rig) => {
       requireValid(scene.skippedCount === 0 && scene.splatCount === manifest.splatCount &&
         scene.shDegree === manifest.shDegree, 'decoded cloud');
-      const maxDistance = await scene.bindToRig(rig, manifest.alignment);
-      return { scene, rig, manifest, maxDistance, dynamic };
+      const binding = await scene.bindToRig(rig, manifest.alignment);
+      return { scene, rig, binding, manifest, maxDistance: binding.maxDistanceM, dynamic };
     },
   );
 }

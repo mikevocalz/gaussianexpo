@@ -52,8 +52,8 @@ export async function loadHeadAvatar(input: HeadBundleInput) {
           scene.skippedCount !== 0 || scene.splatCount !== m.splatCount || scene.shDegree !== 1) {
         throw new Error('Incompatible Head v4 rig or cloud');
       }
-      const maxDistance = await scene.bindToRig(rig, m.alignment);
-      return { scene, rig, maxDistance };
+      const binding = await scene.bindToRig(rig, m.alignment);
+      return { scene, rig, binding, maxDistance: binding.maxDistanceM };
     },
   );
 }

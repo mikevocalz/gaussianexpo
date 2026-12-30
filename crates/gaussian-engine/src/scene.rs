@@ -17,6 +17,8 @@ pub struct Scene {
     cloud: GaussianCloud,
     skipped: usize,
     bounds: Bounds,
+    /// Latest bind ticket handed out. Only that bind may install its attachment.
+    requested: AtomicU64,
     state: Mutex<SceneState>,
 }
 
@@ -31,6 +33,44 @@ struct SceneState {
 struct Attachment {
     rig: Arc<Rig>,
     binding: SurfaceBinding,
+    ticket: u64,
+    identity_version: u64,
+    regions: [bool; Region::ALL.len()],
+}
+
+impl Attachment {
+    fn is_stale(&self, ticket: u64) -> bool {
+        self.ticket != ticket || self.rig.identity_version() != self.identity_version
+    }
+}
+
+/// A bind that has started. Made by [`Scene::request`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct BindRequest {
+    ticket: u64,
+    identity_version: u64,
+}
+
+/// The result of [`Scene::bind`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bound {
+    /// Identifies this bind. It is stale once a newer bind is requested or the rig's identity changes.
+    pub ticket: u64,
+    /// Largest distance from a splat to the surface, in metres.
+    pub max_distance: f32,
+    /// Which of [`Region::ALL`] the rig has.
+    pub regions: [bool; Region::ALL.len()],
+}
+
+/// Why [`Scene::set_region_opacity`] refused.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum RegionError {
+    /// The ticket is not the scene's current, fresh binding.
+    #[error("the binding is stale: bind the scene again")]
+    Stale,
+    /// The bound rig has no vertices in this region.
+    #[error("the rig has no such region")]
+    Unavailable,
 }
 
 impl Scene {
@@ -53,6 +93,7 @@ impl Scene {
             cloud,
             skipped,
             bounds,
+            requested: AtomicU64::new(0),
             state: Mutex::new(SceneState {
                 attachment: None,
                 region_opacity: [1.0; Region::ALL.len()],
@@ -92,30 +133,73 @@ impl Scene {
     /// Attaches the cloud to `rig`, matching it to the identity that the rig has while this runs,
     /// in the rest pose.
     ///
-    /// Returns the largest distance from a splat to the surface, in metres. A large value
-    /// means that the alignment is wrong.
+    /// When binds overlap, the last one requested is attached, whichever finishes first. The others
+    /// return stale tickets.
     ///
     /// # Errors
     /// Returns an error when the alignment is invalid.
-    pub fn bind(&self, rig: Arc<Rig>, alignment: Alignment) -> Result<f32, BindError> {
+    pub fn bind(&self, rig: Arc<Rig>, alignment: Alignment) -> Result<Bound, BindError> {
+        let request = self.request(&rig);
+        let binding = self.surface(&rig, alignment)?;
+        Ok(self.install(request, rig, binding))
+    }
+
+    /// Takes the next ticket and notes the rig's identity before its rest pose is read.
+    pub(crate) fn request(&self, rig: &Rig) -> BindRequest {
+        let identity_version = rig.identity_version();
+        BindRequest { ticket: self.requested.fetch_add(1, Ordering::AcqRel) + 1, identity_version }
+    }
+
+    pub(crate) fn surface(&self, rig: &Rig, alignment: Alignment) -> Result<SurfaceBinding, BindError> {
         let rest = rig.evaluated().state.rest_vertices().to_vec();
-        let binding = SurfaceBinding::new(&self.cloud, rig.model(), &rest, alignment)?;
-        let distance = binding.max_distance();
+        SurfaceBinding::new(&self.cloud, rig.model(), &rest, alignment)
+    }
+
+    /// Attaches `binding` unless a newer bind was requested since `request`.
+    pub(crate) fn install(&self, request: BindRequest, rig: Arc<Rig>, binding: SurfaceBinding) -> Bound {
+        let mut regions = [false; Region::ALL.len()];
+        for &region in rig.model().regions() {
+            regions[region as usize] = true;
+        }
+        let bound = Bound { ticket: request.ticket, max_distance: binding.max_distance(), regions };
         let mut state = self.state();
-        state.attachment = Some(Arc::new(Attachment { rig, binding }));
-        state.version += 1;
-        Ok(distance)
+        if self.requested.load(Ordering::Acquire) == request.ticket {
+            state.attachment = Some(Arc::new(Attachment {
+                rig,
+                binding,
+                ticket: request.ticket,
+                identity_version: request.identity_version,
+                regions,
+            }));
+            state.version += 1;
+        }
+        bound
+    }
+
+    /// Whether `ticket` is no longer the scene's attached binding, or its rig's identity changed.
+    #[must_use]
+    pub fn is_stale(&self, ticket: u64) -> bool {
+        self.state().attachment.as_ref().is_none_or(|attachment| attachment.is_stale(ticket))
     }
 
     /// Fades one region of a bound cloud, for example while a hand is not tracked.
-    pub fn set_region_opacity(&self, region: Region, opacity: f32) {
+    ///
+    /// # Errors
+    /// Returns an error if `ticket` is stale or the rig has no such region.
+    pub fn set_region_opacity(&self, ticket: u64, region: Region, opacity: f32) -> Result<(), RegionError> {
         let mut state = self.state();
+        let attachment =
+            state.attachment.as_ref().filter(|a| !a.is_stale(ticket)).ok_or(RegionError::Stale)?;
+        if !attachment.regions[region as usize] {
+            return Err(RegionError::Unavailable);
+        }
         let slot = &mut state.region_opacity[region as usize];
         let opacity = if opacity.is_finite() { opacity.clamp(0.0, 1.0) } else { 0.0 };
         if slot.to_bits() != opacity.to_bits() {
             *slot = opacity;
             state.version += 1;
         }
+        Ok(())
     }
 }
 
@@ -180,5 +264,74 @@ impl SceneSync {
         }
         self.uploaded = Some(next);
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{cloud, pack};
+
+    fn scene() -> Scene {
+        Scene::new(cloud(), 0).unwrap()
+    }
+
+    fn rig(regions: [u8; 3]) -> Arc<Rig> {
+        Arc::new(Rig::from_pack(&pack(regions)).unwrap())
+    }
+
+    fn finish(scene: &Scene, request: BindRequest, rig: &Arc<Rig>) -> Bound {
+        let binding = scene.surface(rig, Alignment::default()).unwrap();
+        scene.install(request, Arc::clone(rig), binding)
+    }
+
+    #[test]
+    fn the_last_requested_bind_wins_when_it_finishes_first() {
+        let (scene, rig) = (scene(), rig([0; 3]));
+        let older = scene.request(&rig);
+        let newer = scene.request(&rig);
+        let newer = finish(&scene, newer, &rig);
+        let older = finish(&scene, older, &rig);
+        assert!(!scene.is_stale(newer.ticket));
+        assert!(scene.is_stale(older.ticket));
+    }
+
+    #[test]
+    fn the_last_requested_bind_wins_when_it_finishes_last() {
+        let (scene, rig) = (scene(), rig([0; 3]));
+        let older = scene.request(&rig);
+        let newer = scene.request(&rig);
+        let older = finish(&scene, older, &rig);
+        assert!(scene.is_stale(older.ticket), "a superseded bind is stale before the newer one lands");
+        let newer = finish(&scene, newer, &rig);
+        assert!(!scene.is_stale(newer.ticket));
+    }
+
+    #[test]
+    fn changing_the_identity_makes_a_binding_stale() {
+        let (scene, rig) = (scene(), rig([0; 3]));
+        let bound = scene.bind(Arc::clone(&rig), Alignment::default()).unwrap();
+        assert!(!scene.is_stale(bound.ticket));
+        rig.set_identity(&vec![0.0; rig.model().identity_len()]).unwrap();
+        assert!(scene.is_stale(bound.ticket));
+        let rebound = scene.bind(Arc::clone(&rig), Alignment::default()).unwrap();
+        assert!(!scene.is_stale(rebound.ticket));
+    }
+
+    #[test]
+    fn region_opacity_needs_a_current_binding_and_a_region_the_rig_has() {
+        let (scene, rig) = (scene(), rig([0, 0, 2]));
+        assert_eq!(scene.set_region_opacity(1, Region::Bust, 0.5), Err(RegionError::Stale));
+        let bound = scene.bind(Arc::clone(&rig), Alignment::default()).unwrap();
+        assert_eq!(bound.regions, [true, false, true]);
+        assert_eq!(scene.set_region_opacity(bound.ticket, Region::Bust, 0.5), Ok(()));
+        assert_eq!(scene.set_region_opacity(bound.ticket, Region::RightHand, 0.0), Ok(()));
+        assert_eq!(
+            scene.set_region_opacity(bound.ticket, Region::LeftHand, 0.0),
+            Err(RegionError::Unavailable)
+        );
+        let rebound = scene.bind(Arc::clone(&rig), Alignment::default()).unwrap();
+        assert_eq!(scene.set_region_opacity(bound.ticket, Region::Bust, 1.0), Err(RegionError::Stale));
+        assert_eq!(scene.set_region_opacity(rebound.ticket, Region::Bust, 1.0), Ok(()));
     }
 }

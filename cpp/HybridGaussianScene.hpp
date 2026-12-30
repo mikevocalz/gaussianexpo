@@ -20,9 +20,13 @@ public:
   Vector3 getMin() override;
   Vector3 getMax() override;
 
-  Promise<double> bindToRig(const std::shared_ptr<HybridGnmRigSpec>& rig,
-                            const std::optional<Alignment>& alignment) override;
-  void setRegionOpacity(PersonaRegion region, double opacity) override;
+  Promise<std::shared_ptr<HybridRigBindingSpec>> bindToRig(const std::shared_ptr<HybridGnmRigSpec>& rig,
+                                                           const std::optional<Alignment>& alignment) override;
+
+  /// The engine's number for this scene.
+  uint32_t scene() const {
+    return _scene;
+  }
 
   void dispose() override;
   size_t getExternalMemorySize() noexcept override;

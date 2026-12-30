@@ -45,8 +45,8 @@ export const useExample = create<ExampleState>()((set, get) => ({
   toggleHands: () => {
     const { persona, areHandsVisible } = get();
     const opacity = areHandsVisible ? 0 : 1;
-    persona?.scene.setRegionOpacity('left-hand', opacity);
-    persona?.scene.setRegionOpacity('right-hand', opacity);
+    persona?.binding.setRegionOpacity('left-hand', opacity);
+    persona?.binding.setRegionOpacity('right-hand', opacity);
     set({ areHandsVisible: !areHandsVisible });
   },
 }));

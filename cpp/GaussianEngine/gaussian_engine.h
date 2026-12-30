@@ -12,7 +12,7 @@
 /**
  * Changes when the ABI does. Callers compare it with their header.
  */
-#define GAUSSIAN_ABI_VERSION 5
+#define GAUSSIAN_ABI_VERSION 6
 
 /**
  * File formats. Values outside this list are errors.
@@ -88,6 +88,14 @@ typedef enum GaussianStatus {
    * `E_INTERNAL`: the engine hit a bug. The message has the details.
    */
   GaussianStatus_Internal = 5,
+  /**
+   * `E_BINDING_STALE`: a newer bind replaced this one, or the rig's identity changed.
+   */
+  GaussianStatus_BindingStale = 6,
+  /**
+   * `E_REGION_UNAVAILABLE`: the bound rig has no vertices in the region.
+   */
+  GaussianStatus_RegionUnavailable = 7,
 } GaussianStatus;
 
 /**
@@ -165,6 +173,24 @@ typedef struct GaussianAlignment {
    */
   float translation[3];
 } GaussianAlignment;
+
+/**
+ * A scene attached to a rig by `gaussian_scene_bind`.
+ */
+typedef struct GaussianBinding {
+  /**
+   * Pass to `gaussian_scene_binding_is_stale` and `gaussian_scene_set_region_opacity`.
+   */
+  uint64_t ticket;
+  /**
+   * Largest distance from a splat to the surface, in metres. A large value means a wrong alignment.
+   */
+  float max_distance;
+  /**
+   * Bit `1 << GAUSSIAN_REGION_*` is set for each region the rig has.
+   */
+  uint32_t regions;
+} GaussianBinding;
 
 /**
  * Array lengths that a rig expects.
@@ -275,20 +301,32 @@ void gaussian_scene_release(uint32_t scene);
 /**
  * Attaches a scene to a rig in its rest pose. `alignment` may be null.
  *
- * Writes the largest distance from a splat to the surface, in metres, to `out_distance`.
+ * When binds of one scene overlap, the last one called is attached, whichever finishes first.
+ * The others still succeed, with a ticket that is already stale.
  *
  * # Safety
- * `alignment` must be null or readable. `out_distance` must be writable.
+ * `alignment` must be null or readable. `out_binding` must be writable.
  */
 enum GaussianStatus gaussian_scene_bind(uint32_t scene,
                                         uint32_t rig,
                                         const struct GaussianAlignment *alignment,
-                                        float *out_distance);
+                                        struct GaussianBinding *out_binding);
 
 /**
- * Fades one region of a bound scene. `opacity` is clamped to `[0, 1]`.
+ * Writes whether `ticket` is stale: a newer bind replaced it, or the rig's identity changed.
+ *
+ * # Safety
+ * `out_stale` must be writable.
+ */
+enum GaussianStatus gaussian_scene_binding_is_stale(uint32_t scene,
+                                                    uint64_t ticket,
+                                                    bool *out_stale);
+
+/**
+ * Fades one region of the scene bound with `ticket`. `opacity` is clamped to `[0, 1]`.
  */
 enum GaussianStatus gaussian_scene_set_region_opacity(uint32_t scene,
+                                                      uint64_t ticket,
                                                       uint32_t region,
                                                       float opacity);
 

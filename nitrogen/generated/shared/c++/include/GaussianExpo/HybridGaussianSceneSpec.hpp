@@ -10,13 +10,14 @@
 #include <NitroModules/HybridObject.hpp>
 #include <NitroModules/HybridClass.hpp>
 #include <GaussianExpo/Vector3.hpp>
-#include <NitroModules/Promise.hpp>
 #include <memory>
+// Forward declaration of `HybridRigBindingSpec` to properly resolve imports.
+namespace margelo::nitro::gaussianexpo { class HybridRigBindingSpec; }
+#include <NitroModules/Promise.hpp>
 // Forward declaration of `HybridGnmRigSpec` to properly resolve imports.
 namespace margelo::nitro::gaussianexpo { class HybridGnmRigSpec; }
 #include <GaussianExpo/Alignment.hpp>
 #include <optional>
-#include <GaussianExpo/PersonaRegion.hpp>
 // Forward declaration of `HybridGaussianSceneSpec` to properly resolve imports.
 namespace margelo::nitro::gaussianexpo { class HybridGaussianSceneSpec; }
 #include <NitroModules/ArrayBuffer.hpp>
@@ -64,8 +65,7 @@ namespace margelo::nitro::gaussianexpo {
 
     public:
       // Methods
-      virtual Promise<double> bindToRig(const std::shared_ptr<HybridGnmRigSpec>& rig, const std::optional<Alignment>& alignment) = 0;
-      virtual void setRegionOpacity(PersonaRegion region, double opacity) = 0;
+      virtual Promise<std::shared_ptr<HybridRigBindingSpec>> bindToRig(const std::shared_ptr<HybridGnmRigSpec>& rig, const std::optional<Alignment>& alignment) = 0;
 
     protected:
       // Hybrid Setup

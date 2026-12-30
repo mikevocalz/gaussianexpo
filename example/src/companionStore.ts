@@ -56,15 +56,17 @@ async function download(id: string, signal: AbortSignal) {
   }
   const scene = await GaussianScene.load(cloud, { format: 'splat', upAxis: 'y-up' });
   const rig = await orDispose([scene], async () => GnmRig.load(await binary('/persona.gnmpack')));
-  await orDispose([scene, rig], async () => {
+  const binding = await orDispose([scene, rig], async () => {
     if (rig.expressionCount !== 383 || rig.jointNames.length !== 64 || rig.jointNames[5] !== 'head' || scene.skippedCount) {
       throw new Error('Incompatible capture rig');
     }
-    if ((await scene.bindToRig(rig)) > 0.005) throw new Error('Misaligned capture');
+    const binding = await scene.bindToRig(rig);
+    if (binding.maxDistanceM > 0.005) throw new Error('Misaligned capture');
+    binding.setRegionOpacity('left-hand', 0);
+    binding.setRegionOpacity('right-hand', 0);
+    return binding;
   });
-  scene.setRegionOpacity('left-hand', 0);
-  scene.setRegionOpacity('right-hand', 0);
-  return { id, scene, rig, steps: info.steps as string[], frames: frames as number[][] };
+  return { id, scene, rig, binding, steps: info.steps as string[], frames: frames as number[][] };
 }
 
 type Loaded = Awaited<ReturnType<typeof download>>;

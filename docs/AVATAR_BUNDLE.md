@@ -19,7 +19,7 @@ The reader accepts fixed paths only. The manifest is capped at 65,536 JS code un
 | refresh/sums.bin | Optional opaque sidecar state tied to decoderSha256 and revision. Playback ignores its contents. |
 | face_tracks.bin | Reserved opaque bytes. No tracking implementation. |
 
-Every declared entry passes length and digest checks before Nitro loads the cloud and rig. The result carries scene, rig, maxDistance, manifest and optional verified dynamic buffers. The loader never runs a graph. Phase 4 must check index bounds and finite coefficients before use. Missing dynamic data goes directly through GaussianScene.load, GnmRig.load and bindToRig. No render loop changes.
+Every declared entry passes length and digest checks before Nitro loads the cloud and rig. The result carries scene, rig, binding, maxDistance, manifest and optional verified dynamic buffers. The loader never runs a graph. Phase 4 must check index bounds and finite coefficients before use. Missing dynamic data goes directly through GaussianScene.load, GnmRig.load and bindToRig. No render loop changes.
 
 ## Reproduction
 

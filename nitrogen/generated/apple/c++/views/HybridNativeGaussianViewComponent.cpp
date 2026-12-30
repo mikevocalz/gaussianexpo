@@ -25,7 +25,7 @@ namespace margelo::nitro::gaussianexpo::views {
     sceneId(nitro::ReactProp<swift::Optional<double>>::fromRawValue("NativeGaussianView", "sceneId", rawProps, sourceProps.sceneId)),
     camera(nitro::ReactProp<swift::Optional<::GaussianExpo::Camera>>::fromRawValue("NativeGaussianView", "camera", rawProps, sourceProps.camera)),
     onReady(nitro::ReactProp<swift::Optional<Callback<void()>>>::fromRawValue("NativeGaussianView", "onReady", rawProps, sourceProps.onReady)),
-    onError(nitro::ReactProp<swift::Optional<Callback<void(const swift::String&)>>>::fromRawValue("NativeGaussianView", "onError", rawProps, sourceProps.onError)),
+    onError(nitro::ReactProp<swift::Optional<Callback<void(const std::exception_ptr&)>>>::fromRawValue("NativeGaussianView", "onError", rawProps, sourceProps.onError)),
     hybridRef(nitro::ReactProp<std::optional<Callback<void(const std::shared_ptr<HybridObject>& /* ref */)>>>::fromRawValue("NativeGaussianView", "hybridRef", rawProps, sourceProps.hybridRef)) {
 #ifdef ANDROID
     nitro::RawPropsCompat::initializeDynamicProps(*this, sourceProps, rawProps, filterObjectKeys);

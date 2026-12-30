@@ -42,11 +42,11 @@ namespace margelo::nitro::gaussianexpo {
     return _swiftPart.setOnReady(onReady);
   }
 
-  swift::Optional<Callback<void(const swift::String&)>> HybridNativeGaussianViewSpecSwift::getOnError() {
+  swift::Optional<Callback<void(const std::exception_ptr&)>> HybridNativeGaussianViewSpecSwift::getOnError() {
     return _swiftPart.getOnError();
   }
 
-  void HybridNativeGaussianViewSpecSwift::setOnError(const swift::Optional<Callback<void(const swift::String&)>>& onError) {
+  void HybridNativeGaussianViewSpecSwift::setOnError(const swift::Optional<Callback<void(const std::exception_ptr&)>>& onError) {
     return _swiftPart.setOnError(onError);
   }
 

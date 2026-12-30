@@ -83,7 +83,7 @@ void JHybridNativeGaussianViewStateUpdater::updateViewProps(jni::alias_ref<jni::
     if (oldProps == nullptr
           ? newProps->onError.isProvided()
           : !newProps->onError.hasSameValue(oldProps->onError)) {
-      static const auto __setter = JHybridNativeGaussianViewSpec::CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__string::JavaPart>>>)>("setOnError");
+      static const auto __setter = JHybridNativeGaussianViewSpec::CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__exception_ptr::JavaPart>>>)>("setOnError");
       __setter(javaView, JHybridNativeGaussianViewSpec::CxxPart::getClass(), newProps->onError.get().get());
     }
 

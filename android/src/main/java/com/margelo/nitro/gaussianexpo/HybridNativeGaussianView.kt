@@ -18,7 +18,7 @@ class HybridNativeGaussianView(
 
   private val renderThread = RenderThread(
     onReady = { onReady?.invoke() },
-    onError = { message -> onError?.invoke(message) },
+    onError = { error -> onError?.invoke(error) },
   )
 
   // A TextureView, unlike a SurfaceView, blends with the React Native views around it.
@@ -34,7 +34,7 @@ class HybridNativeGaussianView(
   override var onReady: Callback<() -> Unit>? = null
 
   @Volatile
-  override var onError: Callback<(message: String) -> Unit>? = null
+  override var onError: Callback<(error: Throwable) -> Unit>? = null
 
   init {
     context.addLifecycleEventListener(this)

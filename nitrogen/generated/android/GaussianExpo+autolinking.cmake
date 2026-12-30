@@ -16,7 +16,7 @@ target_sources(GaussianExpo PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridGaussianSceneSpecClass.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridGnmRigSpecClass.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_std__string.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_std__exception_ptr.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCamera.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridNativeGaussianViewSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JVector3.cpp"

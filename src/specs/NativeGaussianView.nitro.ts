@@ -20,5 +20,5 @@ export declare class NativeGaussianView extends HybridView {
   sceneId?: number;
   camera?: Camera;
   onReady?: () => void;
-  onError?: (message: string) => void;
+  onError?: (error: Error) => void;
 }

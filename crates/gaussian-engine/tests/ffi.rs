@@ -44,22 +44,52 @@ fn released_scenes_are_errors_and_numbers_are_not_reused() {
     let (second, _) = load(SPZ, GAUSSIAN_FORMAT_SPZ).unwrap();
     assert_ne!(first, second);
     let status = gaussian_scene_set_region_opacity(first, GAUSSIAN_REGION_BUST, 0.5);
-    assert_eq!((status, last_error().as_str()), (GaussianStatus::Error, "scene was already released"));
+    assert_eq!(
+        (status, last_error().as_str()),
+        (GaussianStatus::Released, "[E_RELEASED] scene was already released")
+    );
     assert_eq!(gaussian_scene_set_region_opacity(second, GAUSSIAN_REGION_BUST, 0.5), GaussianStatus::Ok);
-    assert_eq!(gaussian_scene_set_region_opacity(second, 9, 0.5), GaussianStatus::Error);
+    assert_eq!(gaussian_scene_set_region_opacity(second, 9, 0.5), GaussianStatus::InvalidArgument);
     gaussian_scene_release(second);
 }
 
 #[test]
 fn bad_input_is_described() {
-    assert!(load(b"not a splat file", GAUSSIAN_FORMAT_AUTO).unwrap_err().contains("unrecognized"));
-    assert!(load(&SPZ[..50], GAUSSIAN_FORMAT_AUTO).unwrap_err().contains("truncated"));
-    assert_eq!(load(SPZ, 42).unwrap_err(), "unknown format 42");
+    let unrecognized = load(b"not a splat file", GAUSSIAN_FORMAT_AUTO).unwrap_err();
+    assert!(
+        unrecognized.starts_with("[E_FILE_INVALID] ") && unrecognized.contains("unrecognized"),
+        "{unrecognized}"
+    );
+    let truncated = load(&SPZ[..50], GAUSSIAN_FORMAT_AUTO).unwrap_err();
+    assert!(truncated.starts_with("[E_FILE_INVALID] ") && truncated.contains("truncated"), "{truncated}");
+    assert_eq!(load(SPZ, 42).unwrap_err(), "[E_INVALID_ARGUMENT] unknown format 42");
 
     let (mut rig, mut info) = (0, GaussianRigInfo::default());
     // SAFETY: the null data has a length that the function rejects before reading.
     let status = unsafe { gaussian_rig_load(ptr::null(), 10, &raw mut rig, &raw mut info) };
-    assert_eq!((status, last_error().as_str()), (GaussianStatus::Error, "data is null"));
+    assert_eq!(
+        (status, last_error().as_str()),
+        (GaussianStatus::InvalidArgument, "[E_INVALID_ARGUMENT] data is null")
+    );
+
+    // SAFETY: every pointer refers to a live local.
+    let status = unsafe { gaussian_rig_load(b"GNMP".as_ptr(), 4, &raw mut rig, &raw mut info) };
+    assert_eq!(status, GaussianStatus::FileInvalid);
+    assert!(last_error().starts_with("[E_FILE_INVALID] "), "{}", last_error());
+}
+
+#[test]
+fn every_failure_status_has_a_distinct_code() {
+    let statuses = [
+        GaussianStatus::InvalidArgument,
+        GaussianStatus::FileInvalid,
+        GaussianStatus::Released,
+        GaussianStatus::GpuLost,
+        GaussianStatus::Internal,
+    ];
+    let codes: Vec<&str> = statuses.iter().map(|status| status.code()).collect();
+    assert_eq!(codes, ["E_INVALID_ARGUMENT", "E_FILE_INVALID", "E_RELEASED", "E_GPU_LOST", "E_INTERNAL"]);
+    assert_eq!(GaussianStatus::Ok.code(), "");
 }
 
 #[test]
@@ -67,7 +97,8 @@ fn null_views_are_errors() {
     // SAFETY: every function accepts a null view.
     unsafe {
         assert_eq!(gaussian_view_render(ptr::null_mut()), GaussianFrame::Failed);
-        assert_eq!(gaussian_view_resize(ptr::null_mut(), 1, 1), GaussianStatus::Error);
+        assert!(last_error().starts_with("[E_INVALID_ARGUMENT] "), "{}", last_error());
+        assert_eq!(gaussian_view_resize(ptr::null_mut(), 1, 1), GaussianStatus::InvalidArgument);
         gaussian_view_destroy(ptr::null_mut());
     }
 }

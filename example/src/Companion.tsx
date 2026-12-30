@@ -22,7 +22,7 @@ export function Companion({ showBustGlow = false }: { showBustGlow?: boolean }) 
     {selected ? <>
       {showBustGlow && <BustBackdrop />}
       <GaussianView camera={{ position:{x:0,y:0,z:.85},target:{x:0,y:-.04,z:0},verticalFov:1,near:.05,far:10 }} style={StyleSheet.absoluteFill} scene={selected.scene}
-        onError={error => update({ message: error })} />
+        onError={error => update({ message: error.message })} />
       <View style={styles.footer}>
         <Text style={styles.text}>{message || selected.steps[index]?.replace(/_/g, ' ')}</Text>
         <Action label="Next expression" run={() => update({ index: (index + 1) % selected.frames.length })} />

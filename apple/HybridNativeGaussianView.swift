@@ -7,7 +7,7 @@ final class HybridNativeGaussianView: HybridNativeGaussianViewSpec {
   var sceneId: Double?
   var camera: Camera?
   var onReady: (any Callback<(), Void>)?
-  var onError: (any Callback<(String), Void>)?
+  var onError: (any Callback<(any Error), Void>)?
 
   func afterUpdate() {
     MainActor.assumeIsolated { [view, sceneId, camera, onReady, onError] in

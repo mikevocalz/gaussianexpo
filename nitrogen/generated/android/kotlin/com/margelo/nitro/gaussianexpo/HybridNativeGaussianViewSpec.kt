@@ -51,7 +51,7 @@ abstract class HybridNativeGaussianViewSpec: HybridView() {
   @get:Keep
   @set:DoNotStrip
   @set:Keep
-  abstract var onError: Callback<(message: String) -> Unit>?
+  abstract var onError: Callback<(error: Throwable) -> Unit>?
 
   // Methods
 

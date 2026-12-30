@@ -76,7 +76,9 @@ class NativeGaussianView /* @internal */ {
 
 - `GaussianView` (React component, D3) gains every `ViewProps` accessibility prop (F12), and `onError(error: Error)`.
 - `getGaussianErrorCode(error: unknown): GaussianErrorCode | undefined` reads the bracketed code from anywhere in the message (D5). It is a plain function in its own file, not a facade over a HybridObject.
-- `GaussianErrorCode`: `E_MANIFEST_INVALID`, `E_ASSET_READ`, `E_HASH_MISMATCH`, `E_CLOUD_TOO_LARGE`, `E_PROFILE_UNSUPPORTED`, `E_INVALID_ARGUMENT`, `E_RIG_OWNED`, `E_REGION_UNAVAILABLE`, `E_BINDING_STALE`, `E_TIME_REWOUND` and `E_GPU_LOST`.
+- `GaussianErrorCode`: `E_MANIFEST_INVALID`, `E_ASSET_READ`, `E_HASH_MISMATCH`, `E_CLOUD_TOO_LARGE`, `E_PROFILE_UNSUPPORTED`, `E_INVALID_ARGUMENT`, `E_RIG_OWNED`, `E_REGION_UNAVAILABLE`, `E_BINDING_STALE`, `E_TIME_REWOUND`, `E_GPU_LOST`, `E_FILE_INVALID`, `E_RELEASED` and `E_INTERNAL`.
+  - The last three were added in slice 2. The engine already fails in those three ways (an undecodable splat or rig file, a released handle, a panic), and none of the other codes describes them.
+  - A code joins the exported union in the slice that first raises it, so the union never lists a code nothing produces.
 
 ### Deleted exports
 

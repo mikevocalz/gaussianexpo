@@ -28,9 +28,10 @@
 #include <GaussianExpo/private/JCamera.hpp>
 #include <GaussianExpo/private/JCallback_void.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
-#include <GaussianExpo/private/JCallback_void_std__string.hpp>
-#include <NitroModules/JNIConverter+String.hpp>
-#include <NitroModules/JSIConverter+JString.hpp>
+#include <GaussianExpo/private/JCallback_void_std__exception_ptr.hpp>
+#include <exception>
+#include <NitroModules/JNIConverter+Error.hpp>
+#include <NitroModules/JSIConverter+JThrowable.hpp>
 #include <memory>
 #include <NitroModules/HybridObject.hpp>
 #include <NitroModules/Callback.hpp>
@@ -61,7 +62,7 @@ namespace margelo::nitro::gaussianexpo::views {
     nitro::ReactProp<jni::global_ref<JOptional<jni::JDouble>>> sceneId;
     nitro::ReactProp<jni::global_ref<JOptional<JCamera>>> camera;
     nitro::ReactProp<jni::global_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void::JavaPart>>>> onReady;
-    nitro::ReactProp<jni::global_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__string::JavaPart>>>> onError;
+    nitro::ReactProp<jni::global_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__exception_ptr::JavaPart>>>> onError;
     nitro::ReactProp<std::optional<Callback<void(const std::shared_ptr<HybridObject>& /* ref */)>>> hybridRef;
 
     [[nodiscard]]

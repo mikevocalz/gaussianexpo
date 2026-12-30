@@ -62,8 +62,8 @@ namespace margelo::nitro::gaussianexpo {
     void setCamera(const swift::Optional<::GaussianExpo::Camera>& camera);
     swift::Optional<Callback<void()>> getOnReady();
     void setOnReady(const swift::Optional<Callback<void()>>& onReady);
-    swift::Optional<Callback<void(const swift::String&)>> getOnError();
-    void setOnError(const swift::Optional<Callback<void(const swift::String&)>>& onError);
+    swift::Optional<Callback<void(const std::exception_ptr&)>> getOnError();
+    void setOnError(const swift::Optional<Callback<void(const std::exception_ptr&)>>& onError);
     // Methods
     // Native view constructor
     static ::GaussianExpo::HybridNativeGaussianViewSpec_cxx createNativeGaussianViewView();

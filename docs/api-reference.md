@@ -85,7 +85,7 @@ GaussianViewProps accepts React Native style and testID, and adds:
 | scene? | GaussianScene | Scene to draw; omit to show an empty view |
 | camera? | Camera | Perspective camera; omitted means automatic front framing |
 | onReady? | () => void | Called after the first frame of each scene |
-| onError? | (message: string) => void | Scene, camera or GPU error |
+| onError? | (error: Error) => void | Scene, camera or GPU error. Read the cause with getGaussianErrorCode(error) |
 
 ### Camera
 
@@ -106,6 +106,16 @@ const camera: Camera = {
 ## Errors and operational guidance
 
 - Scene loading, rig loading and binding are asynchronous. Catch their rejections. Parameter setters are synchronous and can throw on invalid input.
+- Every native error message starts with a stable code in brackets, such as `[E_FILE_INVALID] truncated file`. Nitro may put the method name in front of it. `getGaussianErrorCode(error)` finds the code and returns `undefined` for anything else.
+
+| Code | Meaning |
+| --- | --- |
+| E_INVALID_ARGUMENT | A value was the wrong length, out of range or not finite |
+| E_FILE_INVALID | A splat or rig file could not be decoded |
+| E_RELEASED | The scene or rig was already released |
+| E_GPU_LOST | The GPU could not be opened or stopped working. The view stays blank |
+| E_INTERNAL | The engine hit a bug. Report the message |
+
 - Native rendering errors are reported through onError. If a scene exceeds the device’s buffer limit, the view keeps its last accepted scene; select a smaller scene without remounting. An actual GPU failure may require recreating the view.
 - Successful decode does not guarantee the cloud is correctly oriented or aligned to a rig.
 - The engine caps decoded cloud memory at 512 MiB; large assets may be rejected or exceed device GPU limits.

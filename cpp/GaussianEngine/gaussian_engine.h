@@ -10,9 +10,14 @@
 #include <stdlib.h>
 
 /**
+ * Joints in an `OpenXR` hand, in `XrHandJointEXT` order.
+ */
+#define XR_HAND_JOINTS 26
+
+/**
  * Changes when the ABI does. Callers compare it with their header.
  */
-#define GAUSSIAN_ABI_VERSION 7
+#define GAUSSIAN_ABI_VERSION 8
 
 /**
  * File formats. Values outside this list are errors.
@@ -85,6 +90,16 @@
 #define GAUSSIAN_ASSET_RIG 1
 
 /**
+ * Left, for `GaussianHandBinding::side`. Values outside this list are errors.
+ */
+#define GAUSSIAN_SIDE_LEFT 0
+
+/**
+ * Right.
+ */
+#define GAUSSIAN_SIDE_RIGHT 1
+
+/**
  * Result of a call. On failure, `gaussian_last_error` starts with the status code in brackets,
  * for example `[E_FILE_INVALID] truncated file`.
  */
@@ -102,7 +117,7 @@ typedef enum GaussianStatus {
    */
   GaussianStatus_FileInvalid = 2,
   /**
-   * `E_RELEASED`: the scene or rig was already released.
+   * `E_RELEASED`: the scene, rig or driver was already released.
    */
   GaussianStatus_Released = 3,
   /**
@@ -141,6 +156,14 @@ typedef enum GaussianStatus {
    * `E_PROFILE_UNSUPPORTED`: the rig is neither Head v4 nor Body v4.
    */
   GaussianStatus_ProfileUnsupported = 12,
+  /**
+   * `E_RIG_OWNED`: a driver owns the rig.
+   */
+  GaussianStatus_RigOwned = 13,
+  /**
+   * `E_TIME_REWOUND`: a driver's time went backwards without a reset.
+   */
+  GaussianStatus_TimeRewound = 14,
 } GaussianStatus;
 
 /**
@@ -188,6 +211,11 @@ typedef enum GaussianFrame {
  * A bundle whose manifest passed for one target, waiting for its assets.
  */
 typedef struct GaussianAvatarPlan GaussianAvatarPlan;
+
+/**
+ * A rig's one writer.
+ */
+typedef struct GaussianDriver GaussianDriver;
 
 /**
  * A scene shown in a native view.
@@ -317,6 +345,168 @@ typedef struct GaussianAvatar {
    */
   enum GaussianProfile profile;
 } GaussianAvatar;
+
+/**
+ * Maps one tracked `OpenXR` joint onto one rig joint.
+ */
+typedef struct GaussianHandBinding {
+  /**
+   * The rig joint's name, null-terminated.
+   */
+  const char *joint;
+  /**
+   * `GAUSSIAN_SIDE_LEFT` or `GAUSSIAN_SIDE_RIGHT`.
+   */
+  uint32_t side;
+  /**
+   * The tracked joint that drives `joint`, as an `XrHandJointEXT` index.
+   */
+  uint32_t source;
+  /**
+   * The tracked joint the rotation is relative to.
+   */
+  uint32_t parent;
+  /**
+   * Neutral inverse-parent times child rotation (x, y, z, w).
+   */
+  float rest[4];
+  /**
+   * GNM bone axes in neutral child space (x, y, z, w).
+   */
+  float basis[4];
+} GaussianHandBinding;
+
+/**
+ * What a driver is created with. Every pointer may be null when its count is zero.
+ */
+typedef struct GaussianDriverOptions {
+  /**
+   * Speech frames of one coefficient per expression channel, back to back, or null.
+   */
+  const float *speech;
+  /**
+   * Floats at `speech`.
+   */
+  size_t speech_length;
+  /**
+   * Speech frames per second.
+   */
+  double speech_frames_per_second;
+  /**
+   * Hand calibration.
+   */
+  const struct GaussianHandBinding *hand_bindings;
+  /**
+   * Entries at `hand_bindings`.
+   */
+  size_t hand_binding_count;
+  /**
+   * Expression targets, each one coefficient per expression channel, back to back.
+   */
+  const float *targets;
+  /**
+   * Targets at `targets`.
+   */
+  size_t target_count;
+} GaussianDriverOptions;
+
+/**
+ * One eye's direction in avatar-local radians.
+ */
+typedef struct GaussianEye {
+  /**
+   * Positive turns +Z toward +X.
+   */
+  float yaw;
+  /**
+   * Positive looks up.
+   */
+  float pitch;
+} GaussianEye;
+
+/**
+ * One tracked hand.
+ */
+typedef struct GaussianHand {
+  /**
+   * 26 quaternions (x, y, z, w) in `XrHandJointEXT` order.
+   */
+  const float *orientations;
+  /**
+   * Floats at `orientations`.
+   */
+  size_t orientations_length;
+  /**
+   * One byte per joint, non-zero when valid.
+   */
+  const uint8_t *valid;
+  /**
+   * Bytes at `valid`.
+   */
+  size_t valid_length;
+} GaussianHand;
+
+/**
+ * One driver input. A null pointer means that input is not tracked now.
+ */
+typedef struct GaussianDriverInput {
+  /**
+   * Seconds on the speech clock.
+   */
+  double time_seconds;
+  /**
+   * Tracked face weights, one per expression channel, or null.
+   */
+  const float *face_weights;
+  /**
+   * Floats at `face_weights`.
+   */
+  size_t face_weights_length;
+  /**
+   * One byte per channel, non-zero when tracked, or null for all tracked.
+   */
+  const uint8_t *face_tracked;
+  /**
+   * Bytes at `face_tracked`.
+   */
+  size_t face_tracked_length;
+  /**
+   * Left eye gaze, or null.
+   */
+  const struct GaussianEye *left_eye;
+  /**
+   * Right eye gaze, or null.
+   */
+  const struct GaussianEye *right_eye;
+  /**
+   * Left hand, or null.
+   */
+  const struct GaussianHand *left_hand;
+  /**
+   * Right hand, or null.
+   */
+  const struct GaussianHand *right_hand;
+  /**
+   * An axis-angle triplet per joint, or null.
+   */
+  const float *pose_rotations;
+  /**
+   * Floats at `pose_rotations`.
+   */
+  size_t pose_rotations_length;
+  /**
+   * Root position as three floats, or null.
+   */
+  const float *pose_translation;
+  /**
+   * One weight per expression target, or null.
+   */
+  const float *pose_weights;
+  /**
+   * Floats at `pose_weights`.
+   */
+  size_t pose_weights_length;
+} GaussianDriverInput;
 
 /**
  * One frame of rig parameters. A null pointer leaves that field at its last value.
@@ -497,6 +687,53 @@ enum GaussianStatus gaussian_rig_load(const uint8_t *data,
                                       size_t length,
                                       uint32_t *out_rig,
                                       struct GaussianRigInfo *out_info);
+
+/**
+ * Makes a new driver the rig's one writer. Until `gaussian_driver_detach` or
+ * `gaussian_driver_destroy`, `gaussian_rig_commit_frame` returns `RigOwned`.
+ *
+ * # Safety
+ * `options` must be readable, and so must each of its arrays for its count. `out_driver` must be
+ * writable.
+ */
+enum GaussianStatus gaussian_driver_create(uint32_t rig,
+                                           const struct GaussianDriverOptions *options,
+                                           struct GaussianDriver **out_driver);
+
+/**
+ * Copies one input. The next frame rendered solves it.
+ *
+ * # Safety
+ * `driver` must come from `gaussian_driver_create` and not be destroyed. Every non-null pointer
+ * in `input` must be readable for its length.
+ */
+enum GaussianStatus gaussian_driver_update(const struct GaussianDriver *driver,
+                                           const struct GaussianDriverInput *input);
+
+/**
+ * Returns the rig to neutral and forgets the last time.
+ *
+ * # Safety
+ * `driver` must come from `gaussian_driver_create` and not be destroyed.
+ */
+enum GaussianStatus gaussian_driver_reset(const struct GaussianDriver *driver);
+
+/**
+ * Gives the rig back to `gaussian_rig_commit_frame`. Later calls on this driver return
+ * `Released`. Calling it again does nothing.
+ *
+ * # Safety
+ * `driver` must come from `gaussian_driver_create` and not be destroyed.
+ */
+void gaussian_driver_detach(const struct GaussianDriver *driver);
+
+/**
+ * Detaches and frees a driver. Null is ignored.
+ *
+ * # Safety
+ * `driver` must be null or come from `gaussian_driver_create`, and is not used again.
+ */
+void gaussian_driver_destroy(struct GaussianDriver *driver);
 
 /**
  * Releases a rig. Scenes bound to it keep it alive. Unknown numbers are ignored.

@@ -1,6 +1,6 @@
 import { orDispose, release } from "./orDispose";
 import { RAISED_HANDS } from "./persona";
-import { createBodyV4GazeWriter, createPersonaDriver, GaussianScene, GnmRig } from 'gaussianexpo';
+import { GaussianScene, GnmRig } from 'gaussianexpo';
 import { create } from 'zustand';
 
 export const origin = process.env.EXPO_PUBLIC_PERSONA_ORIGIN?.replace(/\/$/, '');
@@ -127,15 +127,14 @@ export async function connect(id?: string, remove = false) {
 }
 
 export function play(persona: Loaded, index: number) {
-  const driver = createPersonaDriver(persona.rig);
-  const frame = persona.frames[index]!;
+  const expression = Float32Array.from(persona.frames[index]!);
   const joints = persona.rig.jointNames;
-  const rotations = Array<number>(joints.length * 3).fill(0);
-  const writeGaze = createBodyV4GazeWriter(joints);
+  const rotations = new Float32Array(joints.length * 3);
+  const eyes = ['left_eye', 'right_eye'].map(name => 3 * joints.indexOf(name));
   const fingers: number[] = [];
   joints.forEach((name, i) => {
     const pose = RAISED_HANDS[name];
-    if (pose) rotations.splice(3*i, 3, ...pose);
+    if (pose) rotations.set(pose, 3*i);
     if (/_hand_(index|middle|ring|pinky)_[1-3]$/.test(name)) fingers.push(3*i);
   });
   let handle = 0;
@@ -146,9 +145,9 @@ export function play(persona: Loaded, index: number) {
     rotations[5*3+2] = Math.sin(t * .8) * .25;
     const yaw = Math.sin(t * 1.7) * .16;
     const pitch = Math.sin(t * 1.1) * .06;
-    writeGaze(rotations, { yaw, pitch }, { yaw: yaw * .93, pitch });
+    eyes.forEach((offset, side) => rotations.set([-pitch, side ? yaw * .93 : yaw, 0], offset));
     for (const offset of fingers) rotations[offset] = -.22 - .18 * Math.sin(t * 2);
-    driver.frame(t, frame, rotations);
+    persona.rig.commitFrame({ expression: expression.buffer, rotations: rotations.buffer });
     handle = requestAnimationFrame(draw);
   };
   handle = requestAnimationFrame(draw);

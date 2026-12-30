@@ -12,6 +12,7 @@ add_library(GaussianExpo SHARED
   src/main/cpp/EngineView.cpp
   src/main/cpp/OnLoad.cpp
   ../cpp/HybridAvatar.cpp
+  ../cpp/HybridAvatarDriver.cpp
   ../cpp/HybridGaussianScene.cpp
   ../cpp/HybridGnmRig.cpp
   ../cpp/HybridRigBinding.cpp

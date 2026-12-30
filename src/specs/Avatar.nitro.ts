@@ -1,7 +1,9 @@
 import { Android, Apple, type HybridObject } from 'react-native-nitro-modules';
+import type { AvatarDriver } from './AvatarDriver.nitro';
 import type { GaussianScene } from './GaussianScene.nitro';
 import type { GnmRig } from './GnmRig.nitro';
 import type { RigBinding } from './RigBinding.nitro';
+import type { AvatarDriverOptions } from './types/AvatarDriverOptions';
 import type { AvatarProfile } from './types/AvatarProfile';
 import type { BundleSource } from './types/BundleSource';
 import type { LoadAvatarOptions } from './types/LoadAvatarOptions';
@@ -28,4 +30,11 @@ export declare class Avatar extends HybridObject {
   readonly scene: GaussianScene;
   readonly rig: GnmRig;
   readonly binding: RigBinding;
+
+  /**
+   * Creates the rig's single native writer.
+   * @throws `E_RIG_OWNED` if a driver for this avatar already exists, or `E_INVALID_ARGUMENT` for
+   *   options that do not fit the rig.
+   */
+  createDriver(options: AvatarDriverOptions): AvatarDriver;
 }

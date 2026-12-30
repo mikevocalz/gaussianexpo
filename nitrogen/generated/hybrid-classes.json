@@ -17,6 +17,22 @@
         "language": "c++"
       }
     },
+    "AvatarDriver": {
+      "android": {
+        "implementation": {
+          "className": "HybridAvatarDriver",
+          "include": "\"HybridAvatarDriver.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridAvatarDriver",
+          "include": "\"HybridAvatarDriver.hpp\""
+        },
+        "language": "c++"
+      }
+    },
     "GaussianScene": {
       "android": {
         "implementation": {

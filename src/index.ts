@@ -1,6 +1,20 @@
 import 'react-native-nitro-modules';
 
 export { Avatar } from './specs/Avatar.nitro';
+export type { AvatarDriver } from './specs/AvatarDriver.nitro';
+export type { AvatarDriverOptions } from './specs/types/AvatarDriverOptions';
+export type { DriverInput } from './specs/types/DriverInput';
+export type { ExpressionTarget } from './specs/types/ExpressionTarget';
+export type { EyeDirection } from './specs/types/EyeDirection';
+export type { FaceSample } from './specs/types/FaceSample';
+export type { GazeSample } from './specs/types/GazeSample';
+export type { HandBinding } from './specs/types/HandBinding';
+export type { HandSample } from './specs/types/HandSample';
+export type { HandSide } from './specs/types/HandSide';
+export type { HandsSample } from './specs/types/HandsSample';
+export type { PoseSample } from './specs/types/PoseSample';
+export type { SpeechTrack } from './specs/types/SpeechTrack';
+export type { XrHandJoint } from './specs/types/XrHandJoint';
 export type { AvatarManifest } from './avatarManifest';
 export type { AvatarProfile } from './specs/types/AvatarProfile';
 export type { BundleSource } from './specs/types/BundleSource';
@@ -18,15 +32,5 @@ export type { RigFrame } from './specs/types/RigFrame';
 export type { SplatFormat } from './specs/types/SplatFormat';
 export type { UpAxis } from './specs/types/UpAxis';
 export type { Vector3 } from './specs/types/Vector3';
-export { createBodyV4GazeWriter, type EyeDirection } from './gaze';
 export { GnmRig } from './specs/GnmRig.nitro';
 export type { RigBinding } from './specs/RigBinding.nitro';
-export { createHeadSpeechPlayer, createPersonaDriver, type ExpressionTimeline } from './performance';
-export {
-  createExpressionController,
-  type ExpressionController,
-  type ExpressionProfile,
-  type ExpressionRig,
-} from './expression';
-
-export { createSpatialPersonaDriver, type AvatarBinding, type SpatialFrame } from './spatialPersona';

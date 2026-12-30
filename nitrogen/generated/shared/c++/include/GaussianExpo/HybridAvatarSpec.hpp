@@ -17,6 +17,9 @@ namespace margelo::nitro::gaussianexpo { class HybridGaussianSceneSpec; }
 namespace margelo::nitro::gaussianexpo { class HybridGnmRigSpec; }
 // Forward declaration of `HybridRigBindingSpec` to properly resolve imports.
 namespace margelo::nitro::gaussianexpo { class HybridRigBindingSpec; }
+// Forward declaration of `HybridAvatarDriverSpec` to properly resolve imports.
+namespace margelo::nitro::gaussianexpo { class HybridAvatarDriverSpec; }
+#include <GaussianExpo/AvatarDriverOptions.hpp>
 // Forward declaration of `HybridAvatarSpec` to properly resolve imports.
 namespace margelo::nitro::gaussianexpo { class HybridAvatarSpec; }
 #include <NitroModules/Promise.hpp>
@@ -63,7 +66,7 @@ namespace margelo::nitro::gaussianexpo {
 
     public:
       // Methods
-
+      virtual std::shared_ptr<HybridAvatarDriverSpec> createDriver(const AvatarDriverOptions& options) = 0;
 
     protected:
       // Hybrid Setup

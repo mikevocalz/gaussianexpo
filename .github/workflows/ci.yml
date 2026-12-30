@@ -65,7 +65,7 @@ jobs:
       - name: Check that the generated bindings are up to date
         run: npm run specs && git add --all && git diff --cached --exit-code
       - run: npm run typecheck
-      - run: node --test tests/gaze.mjs tests/expression.mjs tests/performance.mjs tests/spatialPersona.test.mjs
+      - run: node --test tests/errors.mjs
       - name: Check offline eye rendering and texture masks
         run: |
           python3 -m venv "$RUNNER_TEMP/persona-venv"

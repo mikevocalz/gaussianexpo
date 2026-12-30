@@ -128,14 +128,12 @@ GaussianExpo source is [MIT](LICENSE). GNM and its model weights are Google's wo
 
 Build the example with its sample assets, configure the [private receiver](tools/persona/README.md) and set EXPO_PUBLIC_PERSONA_ORIGIN to its trusted HTTPS origin before starting Metro. Leave it unset to run the bundled mannequin. Connect with your receiver key, choose Create from photos and select JPEGs from Files. Check the review image before saving. Only saved captures can be opened in 3D. Disconnect clears the credential and selection in memory.
 
-The example cycles between fitted expressions and six OpenXR-derived targets, including a blink, a smile, speech poses and tongue extension. The head, eyes and finger movements are scripted. Template hands are hidden by default. A host can supply live tracking or a calibrated audio timeline.
+The example cycles between fitted expressions and six OpenXR-derived targets, including a blink, a smile, speech poses and tongue extension. The head, eyes and finger movements are scripted through `rig.commitFrame`. Template hands are hidden by default.
+
+An avatar loaded with `Avatar.load` is driven by live tracking, a speech track and an app pose through one native `AvatarDriver`; see [Driving an avatar](docs/spatial-persona.md).
 
 ```ts
-import { createPersonaDriver } from 'gaussianexpo';
-
-const driver = createPersonaDriver(rig, timeline);
-driver.frame(seconds, trackedExpressionOrUndefined, jointAxisAngles);
+const driver = avatar.createDriver({ speechTrack: { frames, framesPerSecond: 30 } });
+driver.update({ timeSeconds, face: trackedFaceOrUndefined, pose: { rotations: jointAxisAngles } });
 driver.reset(); // on seek or disconnect
 ```
-
-Supply monotonic seconds, 383 finite expression weights and three bone-aligned axis-angle radians per joint in rig order. A tracking vector overrides the audio timeline. Without either input the previous expression persists. The driver does not acquire headset data or infer speech. Run tests with Node 24 using `node --test tests/performance.mjs example/src/capture/transfer.test.mjs`.

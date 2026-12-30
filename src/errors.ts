@@ -11,6 +11,8 @@ const CODES = [
   'E_HASH_MISMATCH',
   'E_CLOUD_TOO_LARGE',
   'E_PROFILE_UNSUPPORTED',
+  'E_RIG_OWNED',
+  'E_TIME_REWOUND',
 ] as const;
 
 /**
@@ -18,7 +20,7 @@ const CODES = [
  *
  * - `E_INVALID_ARGUMENT`: a value was the wrong length, out of range or not finite.
  * - `E_FILE_INVALID`: a splat or rig file could not be decoded.
- * - `E_RELEASED`: the scene or rig was already released.
+ * - `E_RELEASED`: the scene, rig or driver was already released.
  * - `E_GPU_LOST`: the GPU could not be opened, or failed again right after the view recreated it.
  *   The view stays blank until its scene changes.
  * - `E_INTERNAL`: the engine hit a bug. Report the message.
@@ -29,6 +31,8 @@ const CODES = [
  * - `E_HASH_MISMATCH`: an asset's SHA-256 differs from the manifest.
  * - `E_CLOUD_TOO_LARGE`: the cloud has more splats than the target or `maxSplatCount` allows.
  * - `E_PROFILE_UNSUPPORTED`: the rig is neither Head v4 nor Body v4.
+ * - `E_RIG_OWNED`: an `AvatarDriver` owns the rig. Dispose it before `commitFrame` or another `createDriver`.
+ * - `E_TIME_REWOUND`: `DriverInput.timeSeconds` went backwards. Call `reset` after a seek.
  */
 export type GaussianErrorCode = (typeof CODES)[number];
 

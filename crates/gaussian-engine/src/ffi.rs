@@ -14,8 +14,11 @@ use std::{
 };
 
 use crate::{
-    AvatarError, Bound, Frame, Plan, Profile, RegionError, RenderOutcome, Rig, Scene, Target, View,
-    registry::Registry, view::Lens,
+    AvatarError, Bound, CommitError, Frame, Plan, Profile, RegionError, RenderOutcome, Rig, Scene, Target,
+    View,
+    driver::{self, DriverError, Eye, Face, Hand, HandBinding, Input, Options, Side, SpeechTrack},
+    registry::Registry,
+    view::Lens,
 };
 use gaussian_core::{
     SourceAxes,
@@ -26,7 +29,7 @@ use gaussian_io::Format;
 use gaussian_render::RenderError;
 
 /// Changes when the ABI does. Callers compare it with their header.
-pub const GAUSSIAN_ABI_VERSION: u32 = 7;
+pub const GAUSSIAN_ABI_VERSION: u32 = 8;
 
 static SCENES: Registry<Scene> = Registry::new();
 static RIGS: Registry<Rig> = Registry::new();
@@ -46,7 +49,7 @@ pub enum GaussianStatus {
     InvalidArgument = 1,
     /// `E_FILE_INVALID`: a splat or rig file could not be decoded.
     FileInvalid = 2,
-    /// `E_RELEASED`: the scene or rig was already released.
+    /// `E_RELEASED`: the scene, rig or driver was already released.
     Released = 3,
     /// `E_GPU_LOST`: the GPU could not be opened or stopped working.
     GpuLost = 4,
@@ -66,6 +69,10 @@ pub enum GaussianStatus {
     CloudTooLarge = 11,
     /// `E_PROFILE_UNSUPPORTED`: the rig is neither Head v4 nor Body v4.
     ProfileUnsupported = 12,
+    /// `E_RIG_OWNED`: a driver owns the rig.
+    RigOwned = 13,
+    /// `E_TIME_REWOUND`: a driver's time went backwards without a reset.
+    TimeRewound = 14,
 }
 
 impl GaussianStatus {
@@ -86,6 +93,8 @@ impl GaussianStatus {
             Self::HashMismatch => "E_HASH_MISMATCH",
             Self::CloudTooLarge => "E_CLOUD_TOO_LARGE",
             Self::ProfileUnsupported => "E_PROFILE_UNSUPPORTED",
+            Self::RigOwned => "E_RIG_OWNED",
+            Self::TimeRewound => "E_TIME_REWOUND",
         }
     }
 }
@@ -115,6 +124,27 @@ impl From<AvatarError> for Failure {
             AvatarError::ProfileUnsupported { .. } => GaussianStatus::ProfileUnsupported,
         };
         Self::new(status, error)
+    }
+}
+
+impl From<DriverError> for Failure {
+    fn from(error: DriverError) -> Self {
+        let status = match error {
+            DriverError::Invalid(_) => GaussianStatus::InvalidArgument,
+            DriverError::TimeRewound { .. } => GaussianStatus::TimeRewound,
+            DriverError::Owned => GaussianStatus::RigOwned,
+            DriverError::Released => GaussianStatus::Released,
+        };
+        Self::new(status, error)
+    }
+}
+
+impl From<CommitError> for Failure {
+    fn from(error: CommitError) -> Self {
+        match error {
+            CommitError::Parameter(error) => invalid(error),
+            CommitError::Owned => Self::new(GaussianStatus::RigOwned, error),
+        }
     }
 }
 
@@ -230,6 +260,107 @@ pub struct GaussianAvatar {
     pub profile: GaussianProfile,
 }
 
+/// Left, for `GaussianHandBinding::side`. Values outside this list are errors.
+pub const GAUSSIAN_SIDE_LEFT: u32 = 0;
+/// Right.
+pub const GAUSSIAN_SIDE_RIGHT: u32 = 1;
+
+/// Maps one tracked `OpenXR` joint onto one rig joint.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct GaussianHandBinding {
+    /// The rig joint's name, null-terminated.
+    pub joint: *const c_char,
+    /// `GAUSSIAN_SIDE_LEFT` or `GAUSSIAN_SIDE_RIGHT`.
+    pub side: u32,
+    /// The tracked joint that drives `joint`, as an `XrHandJointEXT` index.
+    pub source: u32,
+    /// The tracked joint the rotation is relative to.
+    pub parent: u32,
+    /// Neutral inverse-parent times child rotation (x, y, z, w).
+    pub rest: [f32; 4],
+    /// GNM bone axes in neutral child space (x, y, z, w).
+    pub basis: [f32; 4],
+}
+
+/// What a driver is created with. Every pointer may be null when its count is zero.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct GaussianDriverOptions {
+    /// Speech frames of one coefficient per expression channel, back to back, or null.
+    pub speech: *const f32,
+    /// Floats at `speech`.
+    pub speech_length: usize,
+    /// Speech frames per second.
+    pub speech_frames_per_second: f64,
+    /// Hand calibration.
+    pub hand_bindings: *const GaussianHandBinding,
+    /// Entries at `hand_bindings`.
+    pub hand_binding_count: usize,
+    /// Expression targets, each one coefficient per expression channel, back to back.
+    pub targets: *const f32,
+    /// Targets at `targets`.
+    pub target_count: usize,
+}
+
+/// One eye's direction in avatar-local radians.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct GaussianEye {
+    /// Positive turns +Z toward +X.
+    pub yaw: f32,
+    /// Positive looks up.
+    pub pitch: f32,
+}
+
+/// One tracked hand.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct GaussianHand {
+    /// 26 quaternions (x, y, z, w) in `XrHandJointEXT` order.
+    pub orientations: *const f32,
+    /// Floats at `orientations`.
+    pub orientations_length: usize,
+    /// One byte per joint, non-zero when valid.
+    pub valid: *const u8,
+    /// Bytes at `valid`.
+    pub valid_length: usize,
+}
+
+/// One driver input. A null pointer means that input is not tracked now.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct GaussianDriverInput {
+    /// Seconds on the speech clock.
+    pub time_seconds: f64,
+    /// Tracked face weights, one per expression channel, or null.
+    pub face_weights: *const f32,
+    /// Floats at `face_weights`.
+    pub face_weights_length: usize,
+    /// One byte per channel, non-zero when tracked, or null for all tracked.
+    pub face_tracked: *const u8,
+    /// Bytes at `face_tracked`.
+    pub face_tracked_length: usize,
+    /// Left eye gaze, or null.
+    pub left_eye: *const GaussianEye,
+    /// Right eye gaze, or null.
+    pub right_eye: *const GaussianEye,
+    /// Left hand, or null.
+    pub left_hand: *const GaussianHand,
+    /// Right hand, or null.
+    pub right_hand: *const GaussianHand,
+    /// An axis-angle triplet per joint, or null.
+    pub pose_rotations: *const f32,
+    /// Floats at `pose_rotations`.
+    pub pose_rotations_length: usize,
+    /// Root position as three floats, or null.
+    pub pose_translation: *const f32,
+    /// One weight per expression target, or null.
+    pub pose_weights: *const f32,
+    /// Floats at `pose_weights`.
+    pub pose_weights_length: usize,
+}
+
 /// Facts about a decoded scene.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -309,6 +440,12 @@ pub struct GaussianView(View);
 
 /// A bundle whose manifest passed for one target, waiting for its assets.
 pub struct GaussianAvatarPlan(Plan);
+
+/// A rig's one writer.
+pub struct GaussianDriver {
+    rig: Arc<Rig>,
+    token: u64,
+}
 
 fn set_error(message: &str) {
     let message = CString::new(message.replace('\0', " ")).unwrap_or_default();
@@ -666,6 +803,185 @@ pub unsafe extern "C" fn gaussian_rig_load(
     })
 }
 
+/// # Safety
+/// `options` must be readable, and so must each of its arrays for its count.
+unsafe fn driver_options(rig: &Rig, options: &GaussianDriverOptions) -> Result<Options, Failure> {
+    let expressions = rig.model().expression_len();
+    // SAFETY: guaranteed by the caller.
+    let (speech, bindings, targets) = unsafe {
+        (
+            values(options.speech, options.speech_length)?,
+            values(options.hand_bindings, options.hand_binding_count)?,
+            values(
+                options.targets,
+                options.target_count.checked_mul(expressions).ok_or("too many targets")?,
+            )?,
+        )
+    };
+    let speech = (!options.speech.is_null()).then(|| SpeechTrack {
+        frames: speech.to_vec(),
+        frames_per_second: options.speech_frames_per_second,
+    });
+    let hands = bindings
+        .iter()
+        .map(|b| {
+            if b.joint.is_null() {
+                return Err(Failure::from("handBindings: joint is null"));
+            }
+            // SAFETY: guaranteed by the caller.
+            let joint = unsafe { CStr::from_ptr(b.joint) }.to_string_lossy().into_owned();
+            let side = match b.side {
+                GAUSSIAN_SIDE_LEFT => Side::Left,
+                GAUSSIAN_SIDE_RIGHT => Side::Right,
+                other => return Err(invalid(format_args!("handBindings: unknown side {other}"))),
+            };
+            Ok(HandBinding {
+                joint,
+                side,
+                source: b.source as usize,
+                parent: b.parent as usize,
+                rest: Quat::from_array(b.rest),
+                basis: Quat::from_array(b.basis),
+            })
+        })
+        .collect::<Result<_, _>>()?;
+    let targets = if expressions == 0 {
+        Vec::new()
+    } else {
+        targets.chunks(expressions).map(<[f32]>::to_vec).collect()
+    };
+    Ok(Options { speech, hands, targets })
+}
+
+/// # Safety
+/// Every non-null pointer in `input` must be readable for its length.
+unsafe fn driver_input(input: &GaussianDriverInput) -> Result<Input, Failure> {
+    // SAFETY: guaranteed by the caller.
+    unsafe {
+        let face = if input.face_weights.is_null() {
+            None
+        } else {
+            let tracked = (!input.face_tracked.is_null())
+                .then(|| {
+                    values(input.face_tracked, input.face_tracked_length)
+                        .map(|t| t.iter().map(|&b| b != 0).collect())
+                })
+                .transpose()?;
+            Some(Face { weights: values(input.face_weights, input.face_weights_length)?.to_vec(), tracked })
+        };
+        let eye = |eye: *const GaussianEye| eye.as_ref().map(|e| Eye { yaw: e.yaw, pitch: e.pitch });
+        let hand = |hand: *const GaussianHand| -> Result<Option<Hand>, Failure> {
+            let Some(hand) = hand.as_ref() else { return Ok(None) };
+            let floats = values(hand.orientations, hand.orientations_length)?;
+            if floats.len() % 4 != 0 {
+                return Err("hand orientations must be whole quaternions".into());
+            }
+            let orientations = floats.as_chunks::<4>().0.iter().map(|&q| Quat::from_array(q)).collect();
+            let valid = values(hand.valid, hand.valid_length)?.iter().map(|&b| b != 0).collect();
+            Ok(Some(Hand { orientations, valid }))
+        };
+        let rotations = (!input.pose_rotations.is_null())
+            .then(|| values(input.pose_rotations, input.pose_rotations_length).map(<[f32]>::to_vec))
+            .transpose()?;
+        let translation = (!input.pose_translation.is_null())
+            .then(|| values(input.pose_translation, 3).map(Vec3::from_slice))
+            .transpose()?;
+        let weights = (!input.pose_weights.is_null())
+            .then(|| values(input.pose_weights, input.pose_weights_length).map(<[f32]>::to_vec))
+            .transpose()?;
+        let pose = (rotations.is_some() || translation.is_some() || weights.is_some())
+            .then_some(driver::Pose { rotations, translation, weights });
+        Ok(Input {
+            time: input.time_seconds,
+            face,
+            gaze: [eye(input.left_eye), eye(input.right_eye)],
+            hands: [hand(input.left_hand)?, hand(input.right_hand)?],
+            pose,
+        })
+    }
+}
+
+/// Makes a new driver the rig's one writer. Until `gaussian_driver_detach` or
+/// `gaussian_driver_destroy`, `gaussian_rig_commit_frame` returns `RigOwned`.
+///
+/// # Safety
+/// `options` must be readable, and so must each of its arrays for its count. `out_driver` must be
+/// writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_driver_create(
+    rig: u32,
+    options: *const GaussianDriverOptions,
+    out_driver: *mut *mut GaussianDriver,
+) -> GaussianStatus {
+    status(|| {
+        let rig = self::rig(rig)?;
+        // SAFETY: guaranteed by the caller.
+        let options = unsafe { driver_options(&rig, options.as_ref().ok_or("options is null")?)? };
+        let token = rig.attach(options)?;
+        // SAFETY: guaranteed by the caller.
+        unsafe { out_driver.write(Box::into_raw(Box::new(GaussianDriver { rig, token }))) };
+        Ok(())
+    })
+}
+
+/// Copies one input. The next frame rendered solves it.
+///
+/// # Safety
+/// `driver` must come from `gaussian_driver_create` and not be destroyed. Every non-null pointer
+/// in `input` must be readable for its length.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_driver_update(
+    driver: *const GaussianDriver,
+    input: *const GaussianDriverInput,
+) -> GaussianStatus {
+    status(|| {
+        // SAFETY: guaranteed by the caller.
+        let (driver, input) = unsafe {
+            (driver.as_ref().ok_or("driver is null")?, driver_input(input.as_ref().ok_or("input is null")?)?)
+        };
+        Ok(driver.rig.drive(driver.token, input)?)
+    })
+}
+
+/// Returns the rig to neutral and forgets the last time.
+///
+/// # Safety
+/// `driver` must come from `gaussian_driver_create` and not be destroyed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_driver_reset(driver: *const GaussianDriver) -> GaussianStatus {
+    status(|| {
+        // SAFETY: guaranteed by the caller.
+        let driver = unsafe { driver.as_ref() }.ok_or("driver is null")?;
+        Ok(driver.rig.reset_driver(driver.token)?)
+    })
+}
+
+/// Gives the rig back to `gaussian_rig_commit_frame`. Later calls on this driver return
+/// `Released`. Calling it again does nothing.
+///
+/// # Safety
+/// `driver` must come from `gaussian_driver_create` and not be destroyed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_driver_detach(driver: *const GaussianDriver) {
+    // SAFETY: guaranteed by the caller.
+    if let Some(driver) = unsafe { driver.as_ref() } {
+        release(|| driver.rig.detach(driver.token));
+    }
+}
+
+/// Detaches and frees a driver. Null is ignored.
+///
+/// # Safety
+/// `driver` must be null or come from `gaussian_driver_create`, and is not used again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_driver_destroy(driver: *mut GaussianDriver) {
+    if !driver.is_null() {
+        // SAFETY: `gaussian_driver_create` made this pointer, and the caller gives it up.
+        let driver = unsafe { Box::from_raw(driver) };
+        release(|| driver.rig.detach(driver.token));
+    }
+}
+
 /// Releases a rig. Scenes bound to it keep it alive. Unknown numbers are ignored.
 #[unsafe(no_mangle)]
 pub extern "C" fn gaussian_rig_release(rig: u32) {
@@ -757,7 +1073,7 @@ pub unsafe extern "C" fn gaussian_rig_commit_frame(
             rotations: optional(frame.rotations, frame.rotations_length)?,
             translation,
         };
-        self::rig(rig)?.commit_frame(frame).map_err(invalid)
+        Ok(self::rig(rig)?.commit_frame(frame)?)
     })
 }
 
@@ -1051,5 +1367,122 @@ mod tests {
         );
         // SAFETY: the plan is live and not used again.
         unsafe { gaussian_avatar_plan_release(other) };
+    }
+
+    fn options() -> GaussianDriverOptions {
+        GaussianDriverOptions {
+            speech: ptr::null(),
+            speech_length: 0,
+            speech_frames_per_second: 0.0,
+            hand_bindings: ptr::null(),
+            hand_binding_count: 0,
+            targets: ptr::null(),
+            target_count: 0,
+        }
+    }
+
+    fn input(time_seconds: f64) -> GaussianDriverInput {
+        GaussianDriverInput {
+            time_seconds,
+            face_weights: ptr::null(),
+            face_weights_length: 0,
+            face_tracked: ptr::null(),
+            face_tracked_length: 0,
+            left_eye: ptr::null(),
+            right_eye: ptr::null(),
+            left_hand: ptr::null(),
+            right_hand: ptr::null(),
+            pose_rotations: ptr::null(),
+            pose_rotations_length: 0,
+            pose_translation: ptr::null(),
+            pose_weights: ptr::null(),
+            pose_weights_length: 0,
+        }
+    }
+
+    fn create(rig: u32, options: &GaussianDriverOptions) -> Result<*mut GaussianDriver, String> {
+        let mut driver = ptr::null_mut();
+        // SAFETY: every pointer refers to a live local.
+        let status = unsafe { gaussian_driver_create(rig, options, &raw mut driver) };
+        if status == GaussianStatus::Ok { Ok(driver) } else { Err(last_error()) }
+    }
+
+    fn update(driver: *const GaussianDriver, input: &GaussianDriverInput) -> Result<(), String> {
+        // SAFETY: the driver is live and every pointer in `input` refers to a live local.
+        let status = unsafe { gaussian_driver_update(driver, input) };
+        if status == GaussianStatus::Ok { Ok(()) } else { Err(last_error()) }
+    }
+
+    #[test]
+    fn drivers_own_their_rig_through_the_abi() {
+        let rig = RIGS
+            .insert(Rig::from_pack(&crate::testing::named_rig_pack([0; 3], 2, &["root", "index"])).unwrap());
+        let speech = [0.25f32, 0.5];
+        let name = c"index";
+        let binding = GaussianHandBinding {
+            joint: name.as_ptr(),
+            side: GAUSSIAN_SIDE_RIGHT,
+            source: 7,
+            parent: 6,
+            rest: [0.0, 0.0, 0.0, 1.0],
+            basis: [0.0, 0.0, 0.0, 1.0],
+        };
+        let driver = create(
+            rig,
+            &GaussianDriverOptions {
+                speech: speech.as_ptr(),
+                speech_length: 2,
+                speech_frames_per_second: 0.5,
+                hand_bindings: &raw const binding,
+                hand_binding_count: 1,
+                ..options()
+            },
+        )
+        .unwrap();
+        assert!(create(rig, &options()).unwrap_err().starts_with("[E_RIG_OWNED]"));
+        let frame = GaussianRigFrame {
+            expression: speech.as_ptr(),
+            expression_length: 2,
+            rotations: ptr::null(),
+            rotations_length: 0,
+            translation: ptr::null(),
+        };
+        // SAFETY: the frame's arrays are live locals.
+        assert_eq!(unsafe { gaussian_rig_commit_frame(rig, &raw const frame) }, GaussianStatus::RigOwned);
+
+        let mut orientations = [0.0f32, 0.0, 0.0, 1.0].repeat(driver::XR_HAND_JOINTS);
+        orientations[7 * 4..7 * 4 + 4].copy_from_slice(&[0.0, 0.0, 0.5f32.sin(), 0.5f32.cos()]);
+        let valid = [1u8; driver::XR_HAND_JOINTS];
+        let hand = GaussianHand {
+            orientations: orientations.as_ptr(),
+            orientations_length: orientations.len(),
+            valid: valid.as_ptr(),
+            valid_length: valid.len(),
+        };
+        update(driver, &GaussianDriverInput { right_hand: &raw const hand, ..input(1.0) }).unwrap();
+        let pose = RIGS.get(rig).unwrap();
+        let solved = pose.evaluated();
+        assert_eq!(solved.state.vertices()[0].x, 0.75, "both speech channels move vertex 0");
+        drop(solved);
+
+        assert!(
+            update(driver, &input(0.5)).unwrap_err().starts_with("[E_TIME_REWOUND] time went back from 1 s")
+        );
+        assert!(
+            update(driver, &GaussianDriverInput { left_hand: &raw const hand, ..input(2.0) })
+                .unwrap_err()
+                .starts_with("[E_INVALID_ARGUMENT] hands.left needs handBindings")
+        );
+        // SAFETY: the driver is live.
+        assert_eq!(unsafe { gaussian_driver_reset(driver) }, GaussianStatus::Ok);
+        update(driver, &input(0.0)).unwrap();
+        // SAFETY: the driver is live.
+        unsafe { gaussian_driver_detach(driver) };
+        assert!(update(driver, &input(0.0)).unwrap_err().starts_with("[E_RELEASED]"));
+        // SAFETY: the frame's arrays are live locals.
+        assert_eq!(unsafe { gaussian_rig_commit_frame(rig, &raw const frame) }, GaussianStatus::Ok);
+        // SAFETY: the driver came from `gaussian_driver_create` and is not used again.
+        unsafe { gaussian_driver_destroy(driver) };
+        gaussian_rig_release(rig);
     }
 }

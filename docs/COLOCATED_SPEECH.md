@@ -15,12 +15,11 @@ Do not subtract the listener twice. Feed the avatar and the voice the same pose.
 
 ```ts
 import { attachColocatedVoice, setListener } from '@gaussianexpo/avatar-audio'
-import { createHeadSpeechPlayer } from 'gaussianexpo'
 
 // Create once per remote voice. anchor.current is null until locally aligned.
 const route = attachColocatedVoice(source, remotePeerId, myPeerId,
   point => anchor.current ? locationToWorld(anchor.current, point) : null)
-const face = createHeadSpeechPlayer(rig, trackBytes)
+const face = avatar.createDriver({ speechTrack: { frames: trackBytes, framesPerSecond: 30 } })
 const start = context.currentTime + 0.1
 source.start(start) // prerecorded example only
 // On peer snapshot or anchor change, including local tracking loss
@@ -28,10 +27,10 @@ route.update(peers)
 // On headset pose updates, once for the shared context
 setListener(context, cameraPosition, cameraForward, cameraUp)
 // On a playback tick
-if (context.currentTime >= start) face.frame(context.currentTime - start)
+if (context.currentTime >= start) face.update({ timeSeconds: context.currentTime - start })
 // On teardown
 route.dispose()
-face.reset()
+face.dispose()
 ```
 
 Use an empty snapshot on room disconnection or stale tracking. Dispose when a

@@ -101,6 +101,8 @@ fn every_failure_status_has_a_distinct_code() {
         GaussianStatus::HashMismatch,
         GaussianStatus::CloudTooLarge,
         GaussianStatus::ProfileUnsupported,
+        GaussianStatus::RigOwned,
+        GaussianStatus::TimeRewound,
     ];
     let codes: Vec<&str> = statuses.iter().map(|status| status.code()).collect();
     assert_eq!(
@@ -117,7 +119,9 @@ fn every_failure_status_has_a_distinct_code() {
             "E_ASSET_READ",
             "E_HASH_MISMATCH",
             "E_CLOUD_TOO_LARGE",
-            "E_PROFILE_UNSUPPORTED"
+            "E_PROFILE_UNSUPPORTED",
+            "E_RIG_OWNED",
+            "E_TIME_REWOUND"
         ]
     );
     assert_eq!(GaussianStatus::Ok.code(), "");

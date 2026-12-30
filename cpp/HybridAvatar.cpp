@@ -124,7 +124,17 @@ std::shared_ptr<HybridRigBindingSpec> HybridAvatar::getBinding() {
   return _binding;
 }
 
+std::shared_ptr<HybridAvatarDriverSpec> HybridAvatar::createDriver(const AvatarDriverOptions& options) {
+  auto driver =
+      std::make_shared<HybridAvatarDriver>(_rig->rig(), static_cast<size_t>(_rig->getExpressionCount()), options);
+  _driver = driver;
+  return driver;
+}
+
 void HybridAvatar::dispose() {
+  if (auto driver = _driver.lock()) {
+    driver->dispose();
+  }
   _scene->dispose();
   _rig->dispose();
 }

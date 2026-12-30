@@ -45,7 +45,6 @@ test('headphone front, right, rear, wrap and release', () => {
 });
 
 import { decodeKemar } from './kemar.ts';
-import { expressionTrack } from './index.ts';
 
 test('eight stereo WAVs have correct ear orientation', async () => {
   const bank = await decodeKemar({decodeAudioData(buffer) {
@@ -61,24 +60,6 @@ test('eight stereo WAVs have correct ear orientation', async () => {
   assert.ok(bank[2][1]>bank[2][0]);
   assert.ok(bank[6][0]>bank[6][1]);
   assert.notDeepEqual(bank[0],bank[4]);
-});
-
-test('Nitro expression playback follows audio clock, skips stale frames and releases', () => {
-  const {context,calls}=scene();
-  const rig={expressionCount:383,commitFrame:f=>calls.push(f.expression)};
-  const frames=Array.from({length:3},()=>new ArrayBuffer(1532));
-  assert.throws(()=>expressionTrack(context,rig,[new ArrayBuffer(272)],24,3));
-  const track=expressionTrack(context,rig,frames,24,3);
-  track.tick(); assert.equal(calls.length,0);
-  context.currentTime=3;
-  track.tick(); track.tick();
-  context.currentTime=3.09; track.tick();
-  assert.equal(calls.length,2);
-  assert.equal(calls[1],frames[2]);
-  context.currentTime=3.2; assert.equal(track.tick(),false);
-  track.stop();
-  assert.equal(calls.length,3);
-  assert.ok(new Float32Array(calls[2]).every(v=>v===0));
 });
 
 test('Viro positions drive only the matching mono source in listener world space', () => {
@@ -140,16 +121,3 @@ test('group chat keeps unlocalized and remote members audible at virtual seats',
   assert.equal(other.dest,null);
 });
 
-test('expression playback takes its frame size from the rig: Studio Head v4 has 68 channels', () => {
-  const {context}=scene();
-  const calls=[];
-  const head={expressionCount:68,commitFrame:f=>calls.push(f.expression)};
-  const frames=[new Float32Array(68).fill(.5).buffer];
-  const track=expressionTrack(context,head,frames,30,2);
-  track.tick();
-  assert.equal(calls[0],frames[0]);
-  track.stop();
-  assert.equal(calls[1].byteLength,272);
-  assert.throws(()=>expressionTrack(context,head,[new ArrayBuffer(1532)],30,2),/Head v4/);
-  assert.throws(()=>expressionTrack(context,{...head,expressionCount:10},[new ArrayBuffer(40)],30,2),/expression count 10/);
-});

@@ -1,5 +1,7 @@
 import tgpu, { d } from 'typegpu';
-import type { AvatarManifest, Payload } from '../../src/avatarManifest';
+import type { AvatarManifest } from 'gaussianexpo';
+
+type Payload = AvatarManifest['splats'];
 
 type Input = {
   manifest: AvatarManifest;

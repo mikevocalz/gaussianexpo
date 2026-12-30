@@ -87,6 +87,8 @@ If a newer Nitro release fixes this upstream, retest Android without the plugin 
 | npm run build:apple | Build Apple XCFramework |
 | npm run specs | Regenerate Nitro bindings |
 | npm run header | Regenerate C ABI header |
-| npm test | Run Rust workspace tests |
+| npm test | Run the Rust workspace tests, then the JavaScript tests of the package and `packages/*` |
+| npm run test:rust | Run the Rust workspace tests |
+| npm run test:js | Build the package, then run its JavaScript tests and each workspace's tests |
 | npm run typecheck | Type-check the TypeScript package |
 | npm run bench | Time rig evaluation, and splat binding, placement and depth sorting at 150k, 300k and 400k splats. Needs the pack from `npm run gnm:fetch`, or `GNM_PACK` |

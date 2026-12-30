@@ -68,8 +68,7 @@ neutral and reserves eye direction for separate tracking. It is not a calibrated
 383-channel Body conversion. The player writes absolute face weights. Stop it
 when tracking takes ownership. Never run simultaneous facial writers on a rig.
 
-Run python -m unittest sidecar.tests.test_ace, node --test tests/performance.mjs
-and npm test in packages/avatar-audio. The protocol test needs the optional wheel.
+Run python -m unittest sidecar.tests.test_ace and `npm run test:js` at the repository root. The protocol test needs the optional wheel.
 TODO(EXTERNAL) Verify generated performances against voiced captures on the GPU
 host and pan direction, latency and localization recovery on two physical headsets.
 

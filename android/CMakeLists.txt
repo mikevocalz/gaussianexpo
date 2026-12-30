@@ -13,6 +13,7 @@ add_library(GaussianExpo SHARED
   src/main/cpp/OnLoad.cpp
   ../cpp/HybridGaussianScene.cpp
   ../cpp/HybridGnmRig.cpp
+  ../cpp/HybridRigBinding.cpp
 )
 target_include_directories(GaussianExpo PRIVATE ../cpp)
 

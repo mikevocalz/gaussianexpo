@@ -2,7 +2,7 @@ import { Android, Apple, type HybridObject } from 'react-native-nitro-modules';
 import type { GnmRig } from './GnmRig.nitro';
 import type { Alignment } from './types/Alignment';
 import type { LoadOptions } from './types/LoadOptions';
-import type { PersonaRegion } from './types/PersonaRegion';
+import type { RigBinding } from './RigBinding.nitro';
 import type { Vector3 } from './types/Vector3';
 
 export * from '#nitro/GaussianScene';
@@ -36,12 +36,8 @@ export declare class GaussianScene extends HybridObject {
   /**
    * Attaches every splat to the rig's surface, using its current identity in the rest pose.
    *
-   * Resolves to the largest distance from a splat to the surface, in metres. A large value
-   * usually means that the alignment is wrong. Wait for it before changing the rig's identity or
-   * binding again.
+   * When binds overlap, the last one called is attached, whichever finishes first. The others
+   * resolve to bindings that are already stale.
    */
-  bindToRig(rig: GnmRig, alignment?: Alignment): Promise<number>;
-
-  /** Fades one region of a bound scene, for example while a hand is not tracked. */
-  setRegionOpacity(region: PersonaRegion, opacity: number): void;
+  bindToRig(rig: GnmRig, alignment?: Alignment): Promise<RigBinding>;
 }

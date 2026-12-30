@@ -1,4 +1,7 @@
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{
+    Mutex, MutexGuard, PoisonError,
+    atomic::{AtomicU64, Ordering},
+};
 
 use gaussian_core::glam::Vec3;
 use gaussian_gnm::{GnmModel, GnmState, ModelError, Parameter, ParameterError};
@@ -10,6 +13,9 @@ pub struct Rig {
     /// Held only while values are copied, so setters never wait for an evaluation.
     pending: Mutex<Pending>,
     pose: Mutex<Pose>,
+    /// Counts identity changes. Raised after the new identity is stored, so a reader that sees the
+    /// old count may already evaluate the new identity, never the reverse.
+    identity_version: AtomicU64,
 }
 
 /// Values set since the last evaluation.
@@ -36,7 +42,12 @@ impl Rig {
     pub fn from_pack(bytes: &[u8]) -> Result<Self, ModelError> {
         let model = GnmModel::from_pack(bytes)?;
         let state = GnmState::new(&model);
-        Ok(Self { model, pending: Mutex::default(), pose: Mutex::new(Pose { state, version: 0 }) })
+        Ok(Self {
+            model,
+            pending: Mutex::default(),
+            pose: Mutex::new(Pose { state, version: 0 }),
+            identity_version: AtomicU64::new(0),
+        })
     }
 
     /// The model behind this rig.
@@ -74,7 +85,14 @@ impl Rig {
     pub fn set_identity(&self, coefficients: &[f32]) -> Result<(), ParameterError> {
         self.model.check(Parameter::Identity, coefficients)?;
         self.pending().identity = Some(coefficients.to_vec());
+        self.identity_version.fetch_add(1, Ordering::Release);
         Ok(())
+    }
+
+    /// Number of identity changes so far. A binding made at one count is stale at any other.
+    #[must_use]
+    pub fn identity_version(&self) -> u64 {
+        self.identity_version.load(Ordering::Acquire)
     }
 
     /// Sets the facial expression, joint rotations and root translation together.
@@ -131,47 +149,11 @@ mod tests {
 
     use super::*;
 
-    fn push<T: bytemuck::NoUninit>(out: &mut Vec<u8>, values: &[T]) {
-        out.extend_from_slice(bytemuck::cast_slice(values));
-    }
-
-    fn push_array<T: bytemuck::NoUninit>(out: &mut Vec<u8>, values: &[T]) {
-        push(out, &[u32::try_from(values.len()).unwrap()]);
-        push(out, values);
-    }
-
-    /// One triangle with one joint. Expression channel 0 moves vertex 0 by +1 m in x.
-    fn pack() -> Vec<u8> {
-        let mut out = b"GNMP".to_vec();
-        push(&mut out, &[1u32]);
-        push_array(&mut out, &[[0.0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
-        push_array(&mut out, &[0u8; 3]);
-        push_array(&mut out, &[1.0f32; 3]);
-        push_array(&mut out, &[[0u32, 1, 2]]);
-        push(&mut out, &[0u32]);
-        push(&mut out, &[1u32]);
-        push(&mut out, &[1.0f32]);
-        push_array(&mut out, &[0u16]);
-        push_array(&mut out, &[[1i16, 0, 0]]);
-        push_array(&mut out, b"root");
-        push_array(&mut out, &[0u32]);
-        push_array(&mut out, &[[0.0f32; 3]]);
-        push_array::<[f32; 3]>(&mut out, &[]);
-        push_array(&mut out, &[[1.0f32, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]]);
-        push_array(&mut out, &[0u32]);
-        push_array(&mut out, &[u32::MAX]);
-        push_array(&mut out, &[0.0f32]);
-        push(&mut out, &[1u32]);
-        push_array(&mut out, &[0u8; 3]);
-        push_array(&mut out, &[1.0f32; 3]);
-        out
-    }
-
     /// Frame `k` sets expression `k` and translation `(k, 0, 0)`. A reader on another thread must
     /// never evaluate the expression of one frame with the translation of another.
     #[test]
     fn evaluation_never_mixes_two_frames() {
-        let rig = Rig::from_pack(&pack()).unwrap();
+        let rig = Rig::from_pack(&crate::testing::pack([0; 3])).unwrap();
         let done = AtomicBool::new(false);
         let mut frames_seen = 0;
         thread::scope(|scope| {

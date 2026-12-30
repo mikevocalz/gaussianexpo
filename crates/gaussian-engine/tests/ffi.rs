@@ -43,13 +43,21 @@ fn released_scenes_are_errors_and_numbers_are_not_reused() {
     gaussian_scene_release(first);
     let (second, _) = load(SPZ, GAUSSIAN_FORMAT_SPZ).unwrap();
     assert_ne!(first, second);
-    let status = gaussian_scene_set_region_opacity(first, GAUSSIAN_REGION_BUST, 0.5);
+    let status = gaussian_scene_set_region_opacity(first, 1, GAUSSIAN_REGION_BUST, 0.5);
     assert_eq!(
         (status, last_error().as_str()),
         (GaussianStatus::Released, "[E_RELEASED] scene was already released")
     );
-    assert_eq!(gaussian_scene_set_region_opacity(second, GAUSSIAN_REGION_BUST, 0.5), GaussianStatus::Ok);
-    assert_eq!(gaussian_scene_set_region_opacity(second, 9, 0.5), GaussianStatus::InvalidArgument);
+    let status = gaussian_scene_set_region_opacity(second, 1, GAUSSIAN_REGION_BUST, 0.5);
+    assert_eq!(
+        (status, last_error().as_str()),
+        (GaussianStatus::BindingStale, "[E_BINDING_STALE] the binding is stale: bind the scene again")
+    );
+    assert_eq!(gaussian_scene_set_region_opacity(second, 1, 9, 0.5), GaussianStatus::InvalidArgument);
+    let mut stale = false;
+    // SAFETY: `stale` is a live local.
+    assert_eq!(unsafe { gaussian_scene_binding_is_stale(second, 1, &raw mut stale) }, GaussianStatus::Ok);
+    assert!(stale, "an unbound scene has no fresh binding");
     gaussian_scene_release(second);
 }
 
@@ -86,9 +94,22 @@ fn every_failure_status_has_a_distinct_code() {
         GaussianStatus::Released,
         GaussianStatus::GpuLost,
         GaussianStatus::Internal,
+        GaussianStatus::BindingStale,
+        GaussianStatus::RegionUnavailable,
     ];
     let codes: Vec<&str> = statuses.iter().map(|status| status.code()).collect();
-    assert_eq!(codes, ["E_INVALID_ARGUMENT", "E_FILE_INVALID", "E_RELEASED", "E_GPU_LOST", "E_INTERNAL"]);
+    assert_eq!(
+        codes,
+        [
+            "E_INVALID_ARGUMENT",
+            "E_FILE_INVALID",
+            "E_RELEASED",
+            "E_GPU_LOST",
+            "E_INTERNAL",
+            "E_BINDING_STALE",
+            "E_REGION_UNAVAILABLE"
+        ]
+    );
     assert_eq!(GaussianStatus::Ok.code(), "");
 }
 

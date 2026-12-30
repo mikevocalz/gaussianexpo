@@ -7,12 +7,12 @@
 
 #include <GaussianExpo/HybridGaussianSceneSpec.hpp>
 #include <GaussianExpo/Vector3.hpp>
-#include <NitroModules/Promise.hpp>
 #include <memory>
+#include <GaussianExpo/HybridRigBindingSpec.hpp>
+#include <NitroModules/Promise.hpp>
 #include <GaussianExpo/HybridGnmRigSpec.hpp>
 #include <GaussianExpo/Alignment.hpp>
 #include <optional>
-#include <GaussianExpo/PersonaRegion.hpp>
 #include <NitroModules/ArrayBuffer.hpp>
 #include <GaussianExpo/LoadOptions.hpp>
 #include <utility>
@@ -37,7 +37,6 @@ namespace margelo::nitro::gaussianexpo {
       clazz.registerHybridProperty("min", &HybridGaussianSceneSpec::getMin);
       clazz.registerHybridProperty("max", &HybridGaussianSceneSpec::getMax);
       clazz.registerHybridMethod("bindToRig", &HybridGaussianSceneSpec::bindToRig);
-      clazz.registerHybridMethod("setRegionOpacity", &HybridGaussianSceneSpec::setRegionOpacity);
       clazz.registerStaticHybridMethod("load", &HybridGaussianSceneSpecBindings::load);
     });
     return hybridClass;

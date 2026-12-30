@@ -48,21 +48,21 @@ import { GnmRig } from 'gaussianexpo';
 
 const rigBytes = await readBundledAsset(require('./assets/person.gnmpack'));
 const rig = await GnmRig.load(rigBytes);
-const maxDistance = await scene.bindToRig(rig);
-console.log('max splat-to-surface distance (metres):', maxDistance);
+const binding = await scene.bindToRig(rig);
+console.log('max splat-to-surface distance (metres):', binding.maxDistanceM);
 ~~~
 
 The cloud must represent the GNM model's rest pose. If scale, orientation or origin differs, use this form instead:
 
 ~~~ts
-const alignedMaxDistance = await scene.bindToRig(rig, {
+const aligned = await scene.bindToRig(rig, {
   scale: 1,
   rotation: { x: 0, y: 0, z: 0, w: 1 },
   translation: { x: 0, y: 0, z: 0 },
 });
 ~~~
 
-Alignment applies scale, quaternion rotation, then translation. The returned maximum distance is a diagnostic; a large value usually means the coordinate spaces do not match. There is no universal pass/fail threshold.
+Alignment applies scale, quaternion rotation, then translation. `maxDistanceM` is a diagnostic; a large value usually means the coordinate spaces do not match. There is no universal pass/fail threshold.
 
 Bind after setting a non-baked identity. If identity changes later, bind again so the attachment matches the new rest shape. Wait for the binding promise before changing identity or binding again.
 
@@ -105,12 +105,12 @@ To keep animation running while JavaScript is busy, use React Native Worklets an
 ## 6. Fade body regions
 
 ~~~ts
-scene.setRegionOpacity('left-hand', 0);   // hide
-scene.setRegionOpacity('left-hand', 0.5); // half opacity
-scene.setRegionOpacity('left-hand', 1);   // show
+binding.setRegionOpacity('left-hand', 0);   // hide
+binding.setRegionOpacity('left-hand', 0.5); // half opacity
+binding.setRegionOpacity('left-hand', 1);   // show
 ~~~
 
-Supported regions: bust, left-hand, right-hand. Opacity is clamped to 0–1. This controls visibility only; it does not perform tracking.
+`binding.availableRegions` lists the regions the rig has; a head-only rig has only bust. Opacity is clamped to 0–1. This controls visibility only; it does not perform tracking. After `rig.setIdentity` or another `bindToRig`, the old binding is stale and throws `E_BINDING_STALE`: use the new one.
 
 ## Lifecycle notes
 

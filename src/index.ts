@@ -14,6 +14,7 @@ export type { UpAxis } from './specs/types/UpAxis';
 export type { Vector3 } from './specs/types/Vector3';
 export { createBodyV4GazeWriter, type EyeDirection } from './gaze';
 export { GnmRig } from './specs/GnmRig.nitro';
+export type { RigBinding } from './specs/RigBinding.nitro';
 export { createHeadSpeechPlayer, createPersonaDriver, type ExpressionTimeline } from './performance';
 export {
   createExpressionController,

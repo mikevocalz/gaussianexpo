@@ -13,6 +13,7 @@
 #include <GaussianExpo/private/JCallback_void_std__exception_ptr.hpp>
 #include <GaussianExpo/HybridGaussianSceneSpec.hpp>
 #include <GaussianExpo/HybridGnmRigSpec.hpp>
+#include <GaussianExpo/HybridRigBindingSpec.hpp>
 
 namespace margelo::nitro::gaussianexpo {
   void registerAllNatives() {
@@ -24,5 +25,6 @@ namespace margelo::nitro::gaussianexpo {
     HybridClassRegistry::registerHybridClass("gaussianexpo.GaussianScene", HybridGaussianSceneSpec::Class::get());
     HybridClassRegistry::registerHybridClass("gaussianexpo.GnmRig", HybridGnmRigSpec::Class::get());
     HybridClassRegistry::registerHybridClass("gaussianexpo.NativeGaussianView", JHybridNativeGaussianViewSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("gaussianexpo.RigBinding", HybridRigBindingSpec::Class::get());
   }
 }

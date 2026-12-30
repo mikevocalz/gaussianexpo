@@ -4,6 +4,8 @@ const CODES = [
   'E_RELEASED',
   'E_GPU_LOST',
   'E_INTERNAL',
+  'E_BINDING_STALE',
+  'E_REGION_UNAVAILABLE',
 ] as const;
 
 /**
@@ -15,6 +17,8 @@ const CODES = [
  * - `E_GPU_LOST`: the GPU could not be opened, or failed again right after the view recreated it.
  *   The view stays blank until its scene changes.
  * - `E_INTERNAL`: the engine hit a bug. Report the message.
+ * - `E_BINDING_STALE`: a newer bind replaced the binding, or the rig's identity changed. Bind again.
+ * - `E_REGION_UNAVAILABLE`: the bound rig has no such region.
  */
 export type GaussianErrorCode = (typeof CODES)[number];
 

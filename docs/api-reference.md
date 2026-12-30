@@ -37,13 +37,20 @@ Vector3 is { x: number; y: number; z: number }.
 
 ### scene.bindToRig(rig, alignment?)
 
-Returns Promise<number>, the maximum distance in metres from a splat to its nearest rig surface. It binds in the rig's current identity and rest pose. Wait for the promise before changing identity or starting another bind.
+Returns Promise<RigBinding>. It binds in the rig's current identity and rest pose. If binds of one scene overlap, the last one called is attached, even if an earlier one finishes later. The others resolve to bindings that are already stale.
 
 Alignment has scale: number, rotation: Quaternion ({ x, y, z, w }), and translation: Vector3 in metres. Transform order is scale, rotation, translation.
 
-### scene.setRegionOpacity(region, opacity)
+## RigBinding
 
-Fades a bound region. Region is 'bust' | 'left-hand' | 'right-hand'; opacity is clamped to 0..1. Non-finite opacity becomes zero.
+A scene attached to a rig's surface.
+
+| Member | Meaning |
+| --- | --- |
+| maxDistanceM: number | Largest distance in metres from a splat to the rig surface. A large value usually means a wrong alignment |
+| availableRegions: PersonaRegion[] | Regions this rig can fade. A head-only rig has only 'bust' |
+| isStale: boolean | True once a newer bind replaced this one, or the rig's identity changed. Bind again |
+| setRegionOpacity(region, opacity) | Fades a region. Opacity is clamped to 0..1; non-finite becomes zero. Throws `E_REGION_UNAVAILABLE` for a region not in availableRegions and `E_BINDING_STALE` when isStale is true |
 
 ## GnmRig
 
@@ -115,6 +122,8 @@ const camera: Camera = {
 | E_RELEASED | The scene or rig was already released |
 | E_GPU_LOST | The GPU could not be opened or stopped working. The view stays blank |
 | E_INTERNAL | The engine hit a bug. Report the message |
+| E_BINDING_STALE | A newer bind replaced the binding, or the rig's identity changed. Bind again |
+| E_REGION_UNAVAILABLE | The bound rig has no such region |
 
 - Native rendering errors are reported through onError. If a scene exceeds the device’s buffer limit, the view keeps its last accepted scene; select a smaller scene without remounting. If the GPU fails, the view opens a new surface once and carries on. If that fails too, onError receives `E_GPU_LOST` once and the view stays blank until you set a different scene or remount it.
 - Successful decode does not guarantee the cloud is correctly oriented or aligned to a rig.

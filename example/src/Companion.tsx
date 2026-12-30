@@ -26,8 +26,8 @@ export function Companion({ showBustGlow = false }: { showBustGlow?: boolean }) 
       <View style={styles.footer}>
         <Text style={styles.text}>{message || selected.steps[index]?.replace(/_/g, ' ')}</Text>
         <Action label="Next expression" run={() => update({ index: (index + 1) % selected.frames.length })} />
-        <Action label="Show template hands" run={() => { selected.scene.setRegionOpacity("left-hand", 1); selected.scene.setRegionOpacity("right-hand", 1); }} />
-        <Action label="Hide hands" run={() => { selected.scene.setRegionOpacity("left-hand", 0); selected.scene.setRegionOpacity("right-hand", 0); }} />
+        <Action label="Show template hands" run={() => { selected.binding.setRegionOpacity("left-hand", 1); selected.binding.setRegionOpacity("right-hand", 1); }} />
+        <Action label="Hide hands" run={() => { selected.binding.setRegionOpacity("left-hand", 0); selected.binding.setRegionOpacity("right-hand", 0); }} />
         <Action label="My Personas" run={() => update({ selected: undefined, message: '' })} />
       </View>
     </> : <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">

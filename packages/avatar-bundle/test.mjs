@@ -20,7 +20,7 @@ const scenes={async load(bytes,options){
   return {skippedCount:0,splatCount:100,shDegree:3,dispose(){},async bindToRig(r,a){
     assert.deepEqual(r.bytes,file('rig.gnmpack'))
     assert.deepEqual(a,manifest.alignment)
-    return 0
+    return {maxDistanceM:0}
   }}
 }}
 const rigs={async load(bytes){return {bytes,dispose(){}}}}
@@ -55,7 +55,7 @@ test('optional dynamic payloads are verified and retained',async()=>{
 function tracked({sceneFails,rigFails,bindFails,splatCount=100}={}){
   const disposed=[]
   const scene={skippedCount:0,splatCount,shDegree:3,
-    async bindToRig(){if(bindFails)throw Error('bind failed');return 0},dispose(){disposed.push('scene')}}
+    async bindToRig(){if(bindFails)throw Error('bind failed');return {maxDistanceM:0}},dispose(){disposed.push('scene')}}
   const rig={dispose(){disposed.push('rig')}}
   return {disposed,
     scenes:{load:async()=>{if(sceneFails)throw Error('scene failed');return scene}},

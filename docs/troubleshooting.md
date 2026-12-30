@@ -56,9 +56,9 @@ Check source axis and units. PLY and .splat default to y-down; set upAxis: 'y-up
 
 ## Persona looks detached from the rig
 
-The cloud must represent the rig's rest pose. Confirm cloud and rig identity, origin, orientation and units match; set identity before binding; and await bindToRig before posing or changing identity.
+The cloud must represent the rig's rest pose. Confirm cloud and rig identity, origin, orientation and units match; and set identity before binding. Changing identity afterwards makes the binding stale (`binding.isStale`); bind again.
 
-## bindToRig rejects or returns a large distance
+## bindToRig rejects or reports a large maxDistanceM
 
 A large maximum distance usually indicates a coordinate-space mismatch or a cloud not sampled from the expected rest pose. The returned distance is in metres. Verify scale, axis, translation and quaternion; there is no universal threshold.
 

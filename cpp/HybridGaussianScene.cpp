@@ -1,6 +1,7 @@
 #include "HybridGaussianScene.hpp"
 #include "EngineError.hpp"
 #include "HybridGnmRig.hpp"
+#include "HybridRigBinding.hpp"
 
 namespace margelo::nitro::gaussianexpo {
 
@@ -19,18 +20,6 @@ uint32_t toEngine(const std::optional<SplatFormat>& format) {
       return GAUSSIAN_FORMAT_SPLAT;
   }
   throw std::invalid_argument("unknown splat format");
-}
-
-uint32_t toEngine(PersonaRegion region) {
-  switch (region) {
-    case PersonaRegion::BUST:
-      return GAUSSIAN_REGION_BUST;
-    case PersonaRegion::LEFT_HAND:
-      return GAUSSIAN_REGION_LEFT_HAND;
-    case PersonaRegion::RIGHT_HAND:
-      return GAUSSIAN_REGION_RIGHT_HAND;
-  }
-  throw std::invalid_argument("unknown persona region");
 }
 
 GaussianAlignment toEngine(const Alignment& alignment) {
@@ -94,8 +83,8 @@ Vector3 HybridGaussianScene::getMax() {
   return Vector3(_info.max[0], _info.max[1], _info.max[2]);
 }
 
-Promise<double> HybridGaussianScene::bindToRig(const std::shared_ptr<HybridGnmRigSpec>& rig,
-                                               const std::optional<Alignment>& alignment) {
+Promise<std::shared_ptr<HybridRigBindingSpec>>
+HybridGaussianScene::bindToRig(const std::shared_ptr<HybridGnmRigSpec>& rig, const std::optional<Alignment>& alignment) {
   auto hybridRig = std::dynamic_pointer_cast<HybridGnmRig>(rig);
   if (hybridRig == nullptr) {
     throw std::invalid_argument("rig was not created by GnmRig.load");
@@ -106,16 +95,13 @@ Promise<double> HybridGaussianScene::bindToRig(const std::shared_ptr<HybridGnmRi
   }
   // Both objects are captured so that neither is released while the engine works.
   auto self = shared_cast<HybridGaussianScene>();
-  return Promise<double>::async([self, hybridRig, engineAlignment]() -> double {
-    float distance = 0;
-    const GaussianAlignment* pointer = engineAlignment.has_value() ? &*engineAlignment : nullptr;
-    check(gaussian_scene_bind(self->_scene, hybridRig->rig(), pointer, &distance));
-    return distance;
-  });
-}
-
-void HybridGaussianScene::setRegionOpacity(PersonaRegion region, double opacity) {
-  check(gaussian_scene_set_region_opacity(_scene, toEngine(region), static_cast<float>(opacity)));
+  return Promise<std::shared_ptr<HybridRigBindingSpec>>::async(
+      [self, hybridRig, engineAlignment]() -> std::shared_ptr<HybridRigBindingSpec> {
+        GaussianBinding binding{};
+        const GaussianAlignment* pointer = engineAlignment.has_value() ? &*engineAlignment : nullptr;
+        check(gaussian_scene_bind(self->_scene, hybridRig->rig(), pointer, &binding));
+        return std::make_shared<HybridRigBinding>(self, binding);
+      });
 }
 
 void HybridGaussianScene::dispose() {

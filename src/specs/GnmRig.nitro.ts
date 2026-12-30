@@ -28,7 +28,7 @@ export declare class GnmRig extends HybridObject {
   /** Joint names, in rotation order. */
   readonly jointNames: string[];
 
-  /** Sets the body and face shape. Bind scenes after this, not before. */
+  /** Sets the body and face shape. Bindings made before this become stale: bind the scenes again. */
   setIdentity(coefficients: ArrayBuffer): void;
 
   /**

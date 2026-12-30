@@ -52,8 +52,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let rig = Arc::new(Rig::from_pack(&fs::read(rig)?)?);
     let started = Instant::now();
-    let furthest = scene.bind(Arc::clone(&rig), Alignment::default())?;
-    println!("bind: {:.1?}, furthest splat {:.2} mm", started.elapsed(), furthest * 1e3);
+    let bound = scene.bind(Arc::clone(&rig), Alignment::default())?;
+    println!("bind: {:.1?}, furthest splat {:.2} mm", started.elapsed(), bound.max_distance * 1e3);
     shoot("rest", &scene, 0.0)?;
 
     let mut rotations = vec![0.0; rig.model().joint_names().len() * 3];
@@ -80,6 +80,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     })?;
     shoot("posed", &scene, 0.0)?;
     shoot("side", &scene, 0.9)?;
-    scene.set_region_opacity(Region::LeftHand, 0.0);
+    scene.set_region_opacity(bound.ticket, Region::LeftHand, 0.0)?;
     shoot("hand-hidden", &scene, 0.0)
 }

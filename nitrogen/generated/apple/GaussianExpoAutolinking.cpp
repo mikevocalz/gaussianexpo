@@ -11,6 +11,7 @@
 #include <GaussianExpo/HybridGaussianSceneSpec.hpp>
 #include <GaussianExpo/HybridGnmRigSpec.hpp>
 #include <GaussianExpo/private/HybridNativeGaussianViewSpecSwift.hpp>
+#include <GaussianExpo/HybridRigBindingSpec.hpp>
 
 namespace margelo::nitro::gaussianexpo {
   void registerHybridClasses() {
@@ -20,5 +21,6 @@ namespace margelo::nitro::gaussianexpo {
     HybridClassRegistry::registerHybridClass("gaussianexpo.GaussianScene", HybridGaussianSceneSpec::Class::get());
     HybridClassRegistry::registerHybridClass("gaussianexpo.GnmRig", HybridGnmRigSpec::Class::get());
     HybridClassRegistry::registerHybridClass("gaussianexpo.NativeGaussianView", HybridNativeGaussianViewSpecSwift::Class::get());
+    HybridClassRegistry::registerHybridClass("gaussianexpo.RigBinding", HybridRigBindingSpec::Class::get());
   }
 } // namespace margelo::nitro::gaussianexpo

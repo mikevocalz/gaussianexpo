@@ -53,8 +53,8 @@ const usePersona = create<PersonaState>()((set) => ({
       GaussianScene.load(splatBytes, { format: 'splat', upAxis: 'y-up' }),
       GnmRig.load(rigBytes),
     ]);
-    const maxDistance = await scene.bindToRig(rig);
-    console.info('Maximum splat-to-surface distance (m):', maxDistance);
+    const binding = await scene.bindToRig(rig);
+    console.info('Maximum splat-to-surface distance (m):', binding.maxDistanceM);
     set({ scene });
   },
 }));

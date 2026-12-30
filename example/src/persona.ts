@@ -1,6 +1,6 @@
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
-import { GaussianScene, GnmRig } from 'gaussianexpo';
+import { GaussianScene, GnmRig, type RigBinding } from 'gaussianexpo';
 import { createSynchronizable, isBundleModeEnabled, scheduleOnRN, scheduleOnUI, type Synchronizable } from 'react-native-worklets';
 import mannequin from '../assets/mannequin.splat';
 import personaRig from '../assets/persona.gnmpack';
@@ -9,6 +9,7 @@ import { orDispose } from './orDispose';
 export interface Persona {
   scene: GaussianScene;
   rig: GnmRig;
+  binding: RigBinding;
 }
 
 async function readAsset(module: number): Promise<ArrayBuffer> {
@@ -22,8 +23,8 @@ export async function loadPersona(): Promise<Persona> {
   const [splats, pack] = await Promise.all([readAsset(mannequin), readAsset(personaRig)]);
   const scene = await GaussianScene.load(splats, { format: 'splat', upAxis: 'y-up' });
   const rig = await orDispose([scene], () => GnmRig.load(pack));
-  await orDispose([scene, rig], () => scene.bindToRig(rig));
-  return { scene, rig };
+  const binding = await orDispose([scene, rig], () => scene.bindToRig(rig));
+  return { scene, rig, binding };
 }
 
 /** Axis-angle triplets, in radians, that raise the hands in front of the shoulders. */

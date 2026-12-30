@@ -13,7 +13,7 @@ use std::{
     sync::Arc,
 };
 
-use crate::{Frame, RenderOutcome, Rig, Scene, View, registry::Registry, view::Lens};
+use crate::{Frame, RegionError, RenderOutcome, Rig, Scene, View, registry::Registry, view::Lens};
 use gaussian_core::{
     SourceAxes,
     glam::{Quat, Vec3, Vec4},
@@ -23,7 +23,7 @@ use gaussian_io::Format;
 use gaussian_render::RenderError;
 
 /// Changes when the ABI does. Callers compare it with their header.
-pub const GAUSSIAN_ABI_VERSION: u32 = 5;
+pub const GAUSSIAN_ABI_VERSION: u32 = 6;
 
 static SCENES: Registry<Scene> = Registry::new();
 static RIGS: Registry<Rig> = Registry::new();
@@ -49,6 +49,10 @@ pub enum GaussianStatus {
     GpuLost = 4,
     /// `E_INTERNAL`: the engine hit a bug. The message has the details.
     Internal = 5,
+    /// `E_BINDING_STALE`: a newer bind replaced this one, or the rig's identity changed.
+    BindingStale = 6,
+    /// `E_REGION_UNAVAILABLE`: the bound rig has no vertices in the region.
+    RegionUnavailable = 7,
 }
 
 impl GaussianStatus {
@@ -62,6 +66,8 @@ impl GaussianStatus {
             Self::Released => "E_RELEASED",
             Self::GpuLost => "E_GPU_LOST",
             Self::Internal => "E_INTERNAL",
+            Self::BindingStale => "E_BINDING_STALE",
+            Self::RegionUnavailable => "E_REGION_UNAVAILABLE",
         }
     }
 }
@@ -128,6 +134,18 @@ pub const GAUSSIAN_REGION_BUST: u32 = 0;
 pub const GAUSSIAN_REGION_LEFT_HAND: u32 = 1;
 /// Right hand.
 pub const GAUSSIAN_REGION_RIGHT_HAND: u32 = 2;
+
+/// A scene attached to a rig by `gaussian_scene_bind`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct GaussianBinding {
+    /// Pass to `gaussian_scene_binding_is_stale` and `gaussian_scene_set_region_opacity`.
+    pub ticket: u64,
+    /// Largest distance from a splat to the surface, in metres. A large value means a wrong alignment.
+    pub max_distance: f32,
+    /// Bit `1 << GAUSSIAN_REGION_*` is set for each region the rig has.
+    pub regions: u32,
+}
 
 /// Facts about a decoded scene.
 #[repr(C)]
@@ -344,16 +362,17 @@ pub extern "C" fn gaussian_scene_release(scene: u32) {
 
 /// Attaches a scene to a rig in its rest pose. `alignment` may be null.
 ///
-/// Writes the largest distance from a splat to the surface, in metres, to `out_distance`.
+/// When binds of one scene overlap, the last one called is attached, whichever finishes first.
+/// The others still succeed, with a ticket that is already stale.
 ///
 /// # Safety
-/// `alignment` must be null or readable. `out_distance` must be writable.
+/// `alignment` must be null or readable. `out_binding` must be writable.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gaussian_scene_bind(
     scene: u32,
     rig: u32,
     alignment: *const GaussianAlignment,
-    out_distance: *mut f32,
+    out_binding: *mut GaussianBinding,
 ) -> GaussianStatus {
     status(|| {
         // SAFETY: guaranteed by the caller.
@@ -362,20 +381,50 @@ pub unsafe extern "C" fn gaussian_scene_bind(
             rotation: Quat::from_array(a.rotation),
             translation: Vec3::from(a.translation),
         });
-        let distance = self::scene(scene)?.bind(self::rig(rig)?, alignment).map_err(invalid)?;
+        let bound = self::scene(scene)?.bind(self::rig(rig)?, alignment).map_err(invalid)?;
+        let regions = (0..).zip(bound.regions).filter(|&(_, has)| has).fold(0, |bits, (i, _)| bits | 1 << i);
+        let binding = GaussianBinding { ticket: bound.ticket, max_distance: bound.max_distance, regions };
         // SAFETY: guaranteed by the caller.
-        unsafe { out_distance.write(distance) };
+        unsafe { out_binding.write(binding) };
         Ok(())
     })
 }
 
-/// Fades one region of a bound scene. `opacity` is clamped to `[0, 1]`.
+/// Writes whether `ticket` is stale: a newer bind replaced it, or the rig's identity changed.
+///
+/// # Safety
+/// `out_stale` must be writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn gaussian_scene_set_region_opacity(scene: u32, region: u32, opacity: f32) -> GaussianStatus {
+pub unsafe extern "C" fn gaussian_scene_binding_is_stale(
+    scene: u32,
+    ticket: u64,
+    out_stale: *mut bool,
+) -> GaussianStatus {
+    status(|| {
+        let stale = self::scene(scene)?.is_stale(ticket);
+        // SAFETY: guaranteed by the caller.
+        unsafe { out_stale.write(stale) };
+        Ok(())
+    })
+}
+
+/// Fades one region of the scene bound with `ticket`. `opacity` is clamped to `[0, 1]`.
+#[unsafe(no_mangle)]
+pub extern "C" fn gaussian_scene_set_region_opacity(
+    scene: u32,
+    ticket: u64,
+    region: u32,
+    opacity: f32,
+) -> GaussianStatus {
     status(|| {
         let region = Region::ALL.get(region as usize).ok_or_else(|| format!("unknown region {region}"))?;
-        self::scene(scene)?.set_region_opacity(*region, opacity);
-        Ok(())
+        self::scene(scene)?.set_region_opacity(ticket, *region, opacity).map_err(|error| {
+            let status = match error {
+                RegionError::Stale => GaussianStatus::BindingStale,
+                RegionError::Unavailable => GaussianStatus::RegionUnavailable,
+            };
+            Failure::new(status, error)
+        })
     })
 }
 

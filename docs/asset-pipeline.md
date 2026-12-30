@@ -20,7 +20,7 @@ For PLY and .splat, upAxis is y-down or y-up. The loader defaults to y-down, mat
 
 A GNM bind expects the cloud in the rig's rest-pose coordinate space. If it differs, supply Alignment with scale, unit quaternion rotation and translation in metres. Transform order: scale, rotation, translation.
 
-Check the maximum surface distance returned by bindToRig and visually validate alignment. The distance is a diagnostic, not a universal quality score.
+Check `maxDistanceM` on the binding that bindToRig returns, and visually validate alignment. The distance is a diagnostic, not a universal quality score.
 
 ## Generate the example assets
 

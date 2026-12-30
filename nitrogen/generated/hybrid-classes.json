@@ -46,6 +46,22 @@
         },
         "language": "swift"
       }
+    },
+    "RigBinding": {
+      "android": {
+        "implementation": {
+          "className": "HybridRigBinding",
+          "include": "\"HybridRigBinding.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridRigBinding",
+          "include": "\"HybridRigBinding.hpp\""
+        },
+        "language": "c++"
+      }
     }
   }
 }

@@ -19,6 +19,9 @@ flate2 = "1.1"
 glam = { version = "0.34", features = ["bytemuck"] }
 half = { version = "2.7", features = ["bytemuck"] }
 ruzstd = "0.9"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+sha2 = "0.11.3"
 thiserror = "2.0"
 # 31.0.1 and the fix that lets it start on the iOS simulator. Go back to the release that has
 # https://github.com/gfx-rs/wgpu/pull/11365.

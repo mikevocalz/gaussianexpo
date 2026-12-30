@@ -8,7 +8,8 @@ use gaussian_render::ImageRenderer;
 use sha2::{Digest, Sha256};
 
 fn verified(bytes: &[u8], meta: &Payload) -> bool {
-    bytes.len() == meta.bytes as usize && format!("{:x}", Sha256::digest(bytes)) == meta.sha256
+    let hex: String = Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+    bytes.len() == meta.bytes as usize && hex == meta.sha256
 }
 
 #[test]

@@ -1,11 +1,8 @@
 import tgpu, { d } from 'typegpu';
+import type { AvatarManifest, Payload } from '../../src/avatarManifest';
 
-type Digest = { bytes: number; sha256: string };
 type Input = {
-  manifest: {
-    version: number; format: string; upAxis: string; shDegree: number;
-    splatCount: number; splats: Digest; rig: Digest; dynamic?: unknown;
-  };
+  manifest: AvatarManifest;
   splats: ArrayBuffer;
   rig: ArrayBuffer;
   splatBudget: number;
@@ -23,7 +20,7 @@ function header(n: number) {
   return Uint8Array.from(ascii.split(''), c => c.charCodeAt(0));
 }
 
-async function verify(data: ArrayBuffer, ref: Digest, hash: Input['sha256']) {
+async function verify(data: ArrayBuffer, ref: Payload, hash: Input['sha256']) {
   if (ref.bytes !== data.byteLength || !/^[a-f0-9]{64}$/.test(ref.sha256) ||
       await hash(data) !== ref.sha256) throw new Error('Invalid master payload');
 }
@@ -83,7 +80,7 @@ async function reduce(device: GPUDevice, bytes: Uint8Array, count: number, budge
   }
 }
 
-/** Opt-in for verified Studio v1 exports only. Pass the result to loadHeadAvatar.
+/** Opt-in for verified Studio v1 exports only. Serve the result to Avatar.load as a BundleSource.
  * Never persist the derived fields as the master or reuse a dynamic index. */
 export async function prepareHeadForBudget<T extends Input>(device: GPUDevice, input: T): Promise<T> {
   const {manifest: m, splatBudget: budget, splats, rig, sha256} = input;

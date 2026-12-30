@@ -145,6 +145,13 @@ Every spec change ships in the same PR as its native implementation and a test t
 | 6 | `Camera.up`, `background`, accessibility props | F12, F13 |
 | — | View recovery after GPU loss (`E_GPU_LOST`) | F3, D11; no spec change beyond slice 2 |
 
+Slice 4 differs from this record in four ways:
+
+- `serde` and `serde_json` join `sha2` as runtime dependencies of the engine. The owner approved them on 2026-12-30, so that the engine parses `manifest.json` with the types generated from the schema instead of a second, hand-written parser. `generate.mjs` now writes those types, with the schema's enum, length and digest checks, to `crates/gaussian-engine/src/manifest.rs`, and `packages/avatar-bundle/rust` re-exports them.
+- `Avatar.createDriver` arrives with `AvatarDriver` in slice 5.
+- `Avatar.load` also rejects with `E_FILE_INVALID` (a verified asset that does not decode, disagrees with the manifest or does not bind) and `E_INVALID_ARGUMENT` (a `maxSplatCount` that is not a positive whole number).
+- `Avatar.load` reads only the cloud and the rig. The optional `dynamic`, `refresh` and `faceTracks` entries are checked as manifest fields but not read, because nothing consumes them yet.
+
 ## Consequences
 
 - Easier: one loader, one writer, and errors an app can switch on.

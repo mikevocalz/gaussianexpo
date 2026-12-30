@@ -1,5 +1,11 @@
 import 'react-native-nitro-modules';
 
+export { Avatar } from './specs/Avatar.nitro';
+export type { AvatarManifest } from './avatarManifest';
+export type { AvatarProfile } from './specs/types/AvatarProfile';
+export type { BundleSource } from './specs/types/BundleSource';
+export type { BundleTarget } from './specs/types/BundleTarget';
+export type { LoadAvatarOptions } from './specs/types/LoadAvatarOptions';
 export { getGaussianErrorCode, type GaussianErrorCode } from './errors';
 export { GaussianView, type GaussianViewProps } from './GaussianView';
 export { GaussianScene } from './specs/GaussianScene.nitro';
@@ -23,18 +29,4 @@ export {
   type ExpressionRig,
 } from './expression';
 
-import { GaussianScene as Scenes } from './specs/GaussianScene.nitro';
-import { GnmRig as Rigs } from './specs/GnmRig.nitro';
-import { ingestAvatarBundle, type BundleSource, type BundleTarget } from './avatarBundle';
-
-export type { AvatarManifest } from './avatarManifest';
-export type { BundleSource, BundleTarget } from './avatarBundle';
-export { parseAvatarManifest } from './avatarBundle';
-
-/** Load a verified directory or streamed bundle through the existing Nitro objects. */
-export function loadAvatarBundle(source: BundleSource, target: BundleTarget, deviceBudget?: number) {
-  return ingestAvatarBundle(source, target, Scenes, Rigs, deviceBudget);
-}
 export { createSpatialPersonaDriver, type AvatarBinding, type SpatialFrame } from './spatialPersona';
-export { loadHeadAvatar, type HeadBundleInput } from './AvatarStudio';
-export { fetchApprovedAvatar } from './ApprovedAvatar';

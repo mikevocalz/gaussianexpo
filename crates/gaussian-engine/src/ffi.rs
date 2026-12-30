@@ -6,14 +6,17 @@
 
 use std::{
     cell::RefCell,
-    ffi::{CString, c_char},
+    ffi::{CStr, CString, c_char},
     fmt::Display,
     panic::{AssertUnwindSafe, catch_unwind},
     slice,
     sync::Arc,
 };
 
-use crate::{Frame, RegionError, RenderOutcome, Rig, Scene, View, registry::Registry, view::Lens};
+use crate::{
+    AvatarError, Bound, Frame, Plan, Profile, RegionError, RenderOutcome, Rig, Scene, Target, View,
+    registry::Registry, view::Lens,
+};
 use gaussian_core::{
     SourceAxes,
     glam::{Quat, Vec3, Vec4},
@@ -23,7 +26,7 @@ use gaussian_io::Format;
 use gaussian_render::RenderError;
 
 /// Changes when the ABI does. Callers compare it with their header.
-pub const GAUSSIAN_ABI_VERSION: u32 = 6;
+pub const GAUSSIAN_ABI_VERSION: u32 = 7;
 
 static SCENES: Registry<Scene> = Registry::new();
 static RIGS: Registry<Rig> = Registry::new();
@@ -53,6 +56,16 @@ pub enum GaussianStatus {
     BindingStale = 6,
     /// `E_REGION_UNAVAILABLE`: the bound rig has no vertices in the region.
     RegionUnavailable = 7,
+    /// `E_MANIFEST_INVALID`: the bundle's manifest is not valid v1.
+    ManifestInvalid = 8,
+    /// `E_ASSET_READ`: an asset could not be read, or arrived with the wrong length.
+    AssetRead = 9,
+    /// `E_HASH_MISMATCH`: an asset's SHA-256 differs from the manifest.
+    HashMismatch = 10,
+    /// `E_CLOUD_TOO_LARGE`: the cloud has more splats than the target allows.
+    CloudTooLarge = 11,
+    /// `E_PROFILE_UNSUPPORTED`: the rig is neither Head v4 nor Body v4.
+    ProfileUnsupported = 12,
 }
 
 impl GaussianStatus {
@@ -68,6 +81,11 @@ impl GaussianStatus {
             Self::Internal => "E_INTERNAL",
             Self::BindingStale => "E_BINDING_STALE",
             Self::RegionUnavailable => "E_REGION_UNAVAILABLE",
+            Self::ManifestInvalid => "E_MANIFEST_INVALID",
+            Self::AssetRead => "E_ASSET_READ",
+            Self::HashMismatch => "E_HASH_MISMATCH",
+            Self::CloudTooLarge => "E_CLOUD_TOO_LARGE",
+            Self::ProfileUnsupported => "E_PROFILE_UNSUPPORTED",
         }
     }
 }
@@ -82,6 +100,21 @@ struct Failure {
 impl Failure {
     fn new(status: GaussianStatus, message: impl Display) -> Self {
         Self { status, message: message.to_string() }
+    }
+}
+
+impl From<AvatarError> for Failure {
+    fn from(error: AvatarError) -> Self {
+        let status = match error {
+            AvatarError::Manifest(_) => GaussianStatus::ManifestInvalid,
+            AvatarError::MaxSplatCount(_) => GaussianStatus::InvalidArgument,
+            AvatarError::CloudTooLarge { .. } => GaussianStatus::CloudTooLarge,
+            AvatarError::AssetLength { .. } => GaussianStatus::AssetRead,
+            AvatarError::HashMismatch(_) => GaussianStatus::HashMismatch,
+            AvatarError::File { .. } => GaussianStatus::FileInvalid,
+            AvatarError::ProfileUnsupported { .. } => GaussianStatus::ProfileUnsupported,
+        };
+        Self::new(status, error)
     }
 }
 
@@ -145,6 +178,56 @@ pub struct GaussianBinding {
     pub max_distance: f32,
     /// Bit `1 << GAUSSIAN_REGION_*` is set for each region the rig has.
     pub regions: u32,
+}
+
+/// Bundle targets, as the keys of the manifest's `targets`. Values outside this list are errors.
+pub const GAUSSIAN_TARGET_VISION_OS_27: u32 = 0;
+/// `androidXR`.
+pub const GAUSSIAN_TARGET_ANDROID_XR: u32 = 1;
+/// `standalone`: a phone or tablet.
+pub const GAUSSIAN_TARGET_STANDALONE: u32 = 2;
+
+/// The cloud of a bundle. Values outside this list are errors.
+pub const GAUSSIAN_ASSET_SPLATS: u32 = 0;
+/// The rig of a bundle.
+pub const GAUSSIAN_ASSET_RIG: u32 = 1;
+
+/// The GNM rig an avatar drives.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum GaussianProfile {
+    /// 68 expressions and 4 joints.
+    HeadV4 = 0,
+    /// 383 expressions and 64 joints.
+    BodyV4 = 1,
+}
+
+/// One asset of a bundle to read from the app.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct GaussianAsset {
+    /// The name in the bundle, such as `splats.ply`. Valid while the plan is.
+    pub path: *const c_char,
+    /// The exact length to read.
+    pub bytes: u32,
+}
+
+/// A loaded avatar: a scene and a rig, each released on its own, and their binding.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct GaussianAvatar {
+    /// Release with `gaussian_scene_release`.
+    pub scene: u32,
+    /// Facts about the scene.
+    pub scene_info: GaussianSceneInfo,
+    /// Release with `gaussian_rig_release`.
+    pub rig: u32,
+    /// Facts about the rig.
+    pub rig_info: GaussianRigInfo,
+    /// The scene's binding to the rig.
+    pub binding: GaussianBinding,
+    /// The rig's profile.
+    pub profile: GaussianProfile,
 }
 
 /// Facts about a decoded scene.
@@ -224,6 +307,9 @@ pub struct GaussianCamera {
 /// A scene shown in a native view.
 pub struct GaussianView(View);
 
+/// A bundle whose manifest passed for one target, waiting for its assets.
+pub struct GaussianAvatarPlan(Plan);
+
 fn set_error(message: &str) {
     let message = CString::new(message.replace('\0', " ")).unwrap_or_default();
     LAST_ERROR.with_borrow_mut(|slot| *slot = message);
@@ -270,6 +356,30 @@ fn render_failure(error: RenderError) -> Failure {
 
 fn invalid(error: impl Display) -> Failure {
     Failure::new(GaussianStatus::InvalidArgument, error)
+}
+
+fn scene_info(scene: &Scene) -> GaussianSceneInfo {
+    let bounds = scene.bounds();
+    GaussianSceneInfo {
+        splat_count: scene.cloud().len() as u32,
+        skipped_count: scene.skipped() as u32,
+        sh_degree: u32::from(scene.cloud().sh_degree()),
+        min: bounds.min.to_array(),
+        max: bounds.max.to_array(),
+    }
+}
+
+fn rig_info(rig: &Rig) -> GaussianRigInfo {
+    GaussianRigInfo {
+        identity_count: rig.model().identity_len() as u32,
+        expression_count: rig.model().expression_len() as u32,
+        joint_count: rig.model().joint_names().len() as u32,
+    }
+}
+
+fn binding(bound: &Bound) -> GaussianBinding {
+    let regions = (0..).zip(bound.regions).filter(|&(_, has)| has).fold(0, |bits, (i, _)| bits | 1 << i);
+    GaussianBinding { ticket: bound.ticket, max_distance: bound.max_distance, regions }
 }
 
 fn scene(id: u32) -> Result<Arc<Scene>, Failure> {
@@ -335,14 +445,7 @@ pub unsafe extern "C" fn gaussian_scene_load(
         let bytes = unsafe { values(data, length) }?;
         let scene = Scene::decode(bytes, format, axes)
             .map_err(|error| Failure::new(GaussianStatus::FileInvalid, error))?;
-        let bounds = scene.bounds();
-        let info = GaussianSceneInfo {
-            splat_count: scene.cloud().len() as u32,
-            skipped_count: scene.skipped() as u32,
-            sh_degree: u32::from(scene.cloud().sh_degree()),
-            min: bounds.min.to_array(),
-            max: bounds.max.to_array(),
-        };
+        let info = scene_info(&scene);
         // SAFETY: guaranteed by the caller.
         unsafe {
             out_info.write(info);
@@ -382,10 +485,8 @@ pub unsafe extern "C" fn gaussian_scene_bind(
             translation: Vec3::from(a.translation),
         });
         let bound = self::scene(scene)?.bind(self::rig(rig)?, alignment).map_err(invalid)?;
-        let regions = (0..).zip(bound.regions).filter(|&(_, has)| has).fold(0, |bits, (i, _)| bits | 1 << i);
-        let binding = GaussianBinding { ticket: bound.ticket, max_distance: bound.max_distance, regions };
         // SAFETY: guaranteed by the caller.
-        unsafe { out_binding.write(binding) };
+        unsafe { out_binding.write(binding(&bound)) };
         Ok(())
     })
 }
@@ -428,6 +529,118 @@ pub extern "C" fn gaussian_scene_set_region_opacity(
     })
 }
 
+/// Checks a bundle's `manifest.json` and splat count for `target`, before any asset is read.
+/// Release the plan with `gaussian_avatar_plan_release`.
+///
+/// `max_splat_count` may be null. Otherwise it lowers the target's cap; a higher value has no effect.
+///
+/// # Safety
+/// `manifest` must be readable for `length` bytes. `max_splat_count` must be null or readable.
+/// `out_plan` must be writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_avatar_plan(
+    manifest: *const u8,
+    length: usize,
+    target: u32,
+    max_splat_count: *const f64,
+    out_plan: *mut *mut GaussianAvatarPlan,
+) -> GaussianStatus {
+    status(|| {
+        let target = match target {
+            GAUSSIAN_TARGET_VISION_OS_27 => Target::VisionOs27,
+            GAUSSIAN_TARGET_ANDROID_XR => Target::AndroidXr,
+            GAUSSIAN_TARGET_STANDALONE => Target::Standalone,
+            other => return Err(invalid(format_args!("unknown target {other}"))),
+        };
+        // SAFETY: guaranteed by the caller.
+        let (manifest, cap) = unsafe { (values(manifest, length)?, max_splat_count.as_ref().copied()) };
+        let plan = Plan::new(manifest, target, cap)?;
+        // SAFETY: guaranteed by the caller.
+        unsafe { out_plan.write(Box::into_raw(Box::new(GaussianAvatarPlan(plan)))) };
+        Ok(())
+    })
+}
+
+/// Writes the name and length of one asset to read: `GAUSSIAN_ASSET_SPLATS` or `GAUSSIAN_ASSET_RIG`.
+///
+/// # Safety
+/// `plan` must come from `gaussian_avatar_plan` and not be released. `out_asset` must be writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_avatar_plan_asset(
+    plan: *const GaussianAvatarPlan,
+    asset: u32,
+    out_asset: *mut GaussianAsset,
+) -> GaussianStatus {
+    status(|| {
+        // SAFETY: guaranteed by the caller.
+        let plan = unsafe { plan.as_ref() }.ok_or("plan is null")?;
+        let asset = match asset {
+            GAUSSIAN_ASSET_SPLATS => plan.0.splats(),
+            GAUSSIAN_ASSET_RIG => plan.0.rig(),
+            other => return Err(invalid(format_args!("unknown asset {other}"))),
+        };
+        let path: &CStr = asset.path;
+        // SAFETY: guaranteed by the caller.
+        unsafe { out_asset.write(GaussianAsset { path: path.as_ptr(), bytes: asset.bytes }) };
+        Ok(())
+    })
+}
+
+/// Verifies both assets against the manifest, decodes them and binds the scene to the rig.
+/// The plan stays valid and may be released at once.
+///
+/// # Safety
+/// `plan` must come from `gaussian_avatar_plan` and not be released. `splats` and `rig` must be
+/// readable for their lengths. `out_avatar` must be writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_avatar_plan_load(
+    plan: *const GaussianAvatarPlan,
+    splats: *const u8,
+    splats_length: usize,
+    rig: *const u8,
+    rig_length: usize,
+    out_avatar: *mut GaussianAvatar,
+) -> GaussianStatus {
+    status(|| {
+        // SAFETY: guaranteed by the caller.
+        let (plan, splats, rig) = unsafe {
+            let plan = &plan.as_ref().ok_or("plan is null")?.0;
+            (plan, values(splats, splats_length)?, values(rig, rig_length)?)
+        };
+        let decoded = plan.decode(splats, rig)?;
+        let (scene_info, rig_info) = (scene_info(&decoded.scene), rig_info(&decoded.rig));
+        let (scene, rig) = (SCENES.insert(decoded.scene), RIGS.insert(decoded.rig));
+        let bound = self::scene(scene)?.bind(self::rig(rig)?, plan.alignment()).map_err(|error| {
+            SCENES.remove(scene);
+            RIGS.remove(rig);
+            Failure::new(
+                GaussianStatus::FileInvalid,
+                format_args!("rig.gnmpack does not fit the cloud: {error}"),
+            )
+        })?;
+        let profile = match decoded.profile {
+            Profile::HeadV4 => GaussianProfile::HeadV4,
+            Profile::BodyV4 => GaussianProfile::BodyV4,
+        };
+        let avatar = GaussianAvatar { scene, scene_info, rig, rig_info, binding: binding(&bound), profile };
+        // SAFETY: guaranteed by the caller.
+        unsafe { out_avatar.write(avatar) };
+        Ok(())
+    })
+}
+
+/// Releases a plan. Null is ignored.
+///
+/// # Safety
+/// `plan` must be null or come from `gaussian_avatar_plan`, and is not used again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gaussian_avatar_plan_release(plan: *mut GaussianAvatarPlan) {
+    if !plan.is_null() {
+        // SAFETY: `gaussian_avatar_plan` made this pointer, and the caller gives it up.
+        release(|| drop(unsafe { Box::from_raw(plan) }));
+    }
+}
+
 /// Reads a `.gnmpack` file into a new rig. Release it with `gaussian_rig_release`.
 ///
 /// # Safety
@@ -443,11 +656,7 @@ pub unsafe extern "C" fn gaussian_rig_load(
         // SAFETY: guaranteed by the caller.
         let bytes = unsafe { values(data, length) }?;
         let rig = Rig::from_pack(bytes).map_err(|error| Failure::new(GaussianStatus::FileInvalid, error))?;
-        let info = GaussianRigInfo {
-            identity_count: rig.model().identity_len() as u32,
-            expression_count: rig.model().expression_len() as u32,
-            joint_count: rig.model().joint_names().len() as u32,
-        };
+        let info = rig_info(&rig);
         // SAFETY: guaranteed by the caller.
         unsafe {
             out_info.write(info);
@@ -719,4 +928,128 @@ pub unsafe extern "C" fn gaussian_view_render(view: *mut GaussianView) -> Gaussi
         })
     })
     .unwrap_or(GaussianFrame::Failed)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{ffi::CStr, ptr};
+
+    use super::*;
+    use crate::testing::{CLOUD, head, manifest, rig_pack};
+
+    fn last_error() -> String {
+        // SAFETY: the pointer is valid until the next call on this thread.
+        unsafe { CStr::from_ptr(gaussian_last_error()) }.to_string_lossy().into_owned()
+    }
+
+    fn plan(manifest: &[u8], target: u32, cap: Option<f64>) -> Result<*mut GaussianAvatarPlan, String> {
+        let mut plan = ptr::null_mut();
+        let cap = cap.as_ref().map_or(ptr::null(), ptr::from_ref);
+        // SAFETY: every pointer refers to a live local.
+        let status =
+            unsafe { gaussian_avatar_plan(manifest.as_ptr(), manifest.len(), target, cap, &raw mut plan) };
+        if status == GaussianStatus::Ok { Ok(plan) } else { Err(last_error()) }
+    }
+
+    fn asset(plan: *const GaussianAvatarPlan, asset: u32) -> Result<(String, u32), String> {
+        let mut out = GaussianAsset { path: ptr::null(), bytes: 0 };
+        // SAFETY: `plan` is live, and `out` is a live local.
+        if unsafe { gaussian_avatar_plan_asset(plan, asset, &raw mut out) } != GaussianStatus::Ok {
+            return Err(last_error());
+        }
+        // SAFETY: the path lives as long as the plan.
+        Ok((unsafe { CStr::from_ptr(out.path) }.to_str().unwrap().to_owned(), out.bytes))
+    }
+
+    fn load(plan: *const GaussianAvatarPlan, splats: &[u8], rig: &[u8]) -> Result<GaussianAvatar, String> {
+        let mut out = std::mem::MaybeUninit::<GaussianAvatar>::uninit();
+        // SAFETY: `plan` is live, the slices are readable, and `out` is a live local.
+        let status = unsafe {
+            gaussian_avatar_plan_load(
+                plan,
+                splats.as_ptr(),
+                splats.len(),
+                rig.as_ptr(),
+                rig.len(),
+                out.as_mut_ptr(),
+            )
+        };
+        if status != GaussianStatus::Ok {
+            return Err(last_error());
+        }
+        // SAFETY: a successful call wrote it.
+        Ok(unsafe { out.assume_init() })
+    }
+
+    #[test]
+    fn avatars_load_bound_through_a_plan() {
+        let pack = head();
+        let json = serde_json::to_vec(&manifest(&pack)).unwrap();
+        let plan = plan(&json, GAUSSIAN_TARGET_STANDALONE, None).unwrap();
+        assert_eq!(asset(plan, GAUSSIAN_ASSET_SPLATS).unwrap(), ("splats.ply".into(), CLOUD.len() as u32));
+        assert_eq!(asset(plan, GAUSSIAN_ASSET_RIG).unwrap(), ("rig.gnmpack".into(), pack.len() as u32));
+        assert!(asset(plan, 2).unwrap_err().starts_with("[E_INVALID_ARGUMENT] unknown asset 2"));
+
+        let avatar = load(plan, CLOUD, &pack).unwrap();
+        // SAFETY: the plan is live and not used again.
+        unsafe { gaussian_avatar_plan_release(plan) };
+        assert_eq!(avatar.profile, GaussianProfile::HeadV4);
+        assert_eq!((avatar.scene_info.splat_count, avatar.scene_info.sh_degree), (100, 3));
+        assert_eq!((avatar.rig_info.expression_count, avatar.rig_info.joint_count), (68, 4));
+        assert_eq!(avatar.binding.regions, 1 << GAUSSIAN_REGION_BUST);
+        let mut stale = true;
+        // SAFETY: `stale` is a live local.
+        let status =
+            unsafe { gaussian_scene_binding_is_stale(avatar.scene, avatar.binding.ticket, &raw mut stale) };
+        assert_eq!((status, stale), (GaussianStatus::Ok, false));
+        assert!(SCENES.get(avatar.scene).unwrap().is_attached_to(&RIGS.get(avatar.rig).unwrap()));
+        gaussian_scene_release(avatar.scene);
+        gaussian_rig_release(avatar.rig);
+    }
+
+    #[test]
+    fn bundle_failures_carry_their_codes() {
+        let pack = head();
+        let json = serde_json::to_vec(&manifest(&pack)).unwrap();
+        let expect = |result: Result<*mut GaussianAvatarPlan, String>, prefix: &str| {
+            let message = result.unwrap_err();
+            assert!(message.starts_with(prefix), "{message}");
+        };
+        expect(plan(b"{", GAUSSIAN_TARGET_STANDALONE, None), "[E_MANIFEST_INVALID] invalid manifest: ");
+        expect(plan(&json, 3, None), "[E_INVALID_ARGUMENT] unknown target 3");
+        expect(plan(&json, GAUSSIAN_TARGET_STANDALONE, Some(0.5)), "[E_INVALID_ARGUMENT] maxSplatCount");
+        expect(
+            plan(&json, GAUSSIAN_TARGET_STANDALONE, Some(50.0)),
+            "[E_CLOUD_TOO_LARGE] 100 splats exceed the limit of 50",
+        );
+
+        let plan = plan(&json, GAUSSIAN_TARGET_VISION_OS_27, None).unwrap();
+        let mut flipped = CLOUD.to_vec();
+        flipped[0] ^= 1;
+        assert_eq!(
+            load(plan, &flipped, &pack).unwrap_err(),
+            "[E_HASH_MISMATCH] splats.ply: SHA-256 does not match the manifest"
+        );
+        assert!(
+            load(plan, CLOUD, &pack[1..]).unwrap_err().starts_with("[E_ASSET_READ] rig.gnmpack: received")
+        );
+        assert!(load(plan, CLOUD, &pack).is_ok_and(|avatar| {
+            gaussian_scene_release(avatar.scene);
+            gaussian_rig_release(avatar.rig);
+            true
+        }));
+        // SAFETY: the plan is live and not used again.
+        unsafe { gaussian_avatar_plan_release(plan) };
+
+        let body_joints = rig_pack([0; 3], 383, 4);
+        let json = serde_json::to_vec(&manifest(&body_joints)).unwrap();
+        let other = self::plan(&json, GAUSSIAN_TARGET_STANDALONE, None).unwrap();
+        assert!(
+            load(other, CLOUD, &body_joints)
+                .unwrap_err()
+                .starts_with("[E_PROFILE_UNSUPPORTED] a rig with 383")
+        );
+        // SAFETY: the plan is live and not used again.
+        unsafe { gaussian_avatar_plan_release(other) };
+    }
 }

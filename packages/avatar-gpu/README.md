@@ -15,30 +15,41 @@ not need a Babel transform or a WebView.
 
 ```ts
 import { useMainDevice } from 'react-native-webgpu'
-import { loadHeadAvatar, type HeadBundleInput } from 'gaussianexpo'
+import { Avatar, type AvatarManifest } from 'gaussianexpo'
 import { loadBudgetedHead } from '@gaussianexpo/avatar-gpu/native'
+
+type Head = { manifest: AvatarManifest; splats: ArrayBuffer; rig: ArrayBuffer; splatBudget: number;
+  sha256: (data: ArrayBuffer) => Promise<string> }
+
+const load = (head: Head) => Avatar.load(
+  { manifest: JSON.stringify(head.manifest),
+    read: async path => (path === 'rig.gnmpack' ? head.rig : head.splats) },
+  { target: 'standalone', maxSplatCount: head.splatBudget },
+)
 
 export function useLoadParticipant() {
   const {device} = useMainDevice()
-  return (input: HeadBundleInput, maxDawnBytes: number) => {
-    if (input.manifest.splatCount <= input.splatBudget) return loadHeadAvatar(input)
+  return (head: Head, maxDawnBytes: number) => {
+    if (head.manifest.splatCount <= head.splatBudget) return load(head)
     if (!device) throw new Error('Wait for the WebGPU device or load a smaller bundle')
-    return loadBudgetedHead(device, input, loadHeadAvatar, maxDawnBytes)
+    return loadBudgetedHead(device, head, load, maxDawnBytes)
   }
 }
 ```
 
 Call on participant admission, never per frame. Supply a verified private
-manifest and SHA-256 function as for loadHeadAvatar. Keep input buffers
-immutable until the promise resolves. Serialize admissions and apportion the
-scene budget across visible participants. Cache the result per participant,
-master digest and budget. Prefer precomputed variants on low-memory devices.
+manifest, both payloads and a SHA-256 function: the reducer checks the master
+digests before reducing and writes the digest of the derived cloud. Keep input
+buffers immutable until the promise resolves. Serialize admissions and
+apportion the scene budget across visible participants. Cache the result per
+participant, master digest and budget. Prefer precomputed variants on
+low-memory devices.
 
 getGpuMemory samples Dawn resources once. The check adds input, output and
 staging bytes. It excludes allocator overhead, CPU memory, native wgpu and
 other apps, so leave headroom. At 400k to 150k the three GPU buffers use
-about 64.4 MB. One mapped copy returns the derived PLY to the existing
-Nitro loader. It verifies the new digest and binds the unchanged rig.
+about 64.4 MB. One mapped copy returns the derived PLY, which `Avatar.load`
+verifies against the new digest and binds to the unchanged rig.
 Sorting, animation, spatial audio and rendering keep their existing owners.
 No GPU device or buffers are shared with Rust. The original backend and
 full-size loader are unchanged. This is opt-in and not wired to a running call.

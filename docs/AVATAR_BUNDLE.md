@@ -1,12 +1,33 @@
 # Avatar Bundle v1
 
-The [JSON Schema](../packages/avatar-bundle/manifest.schema.json) fixes the directory envelope. Run `node packages/avatar-bundle/generate.mjs` to regenerate the schema, public TypeScript and standalone serde types from one field inventory. Keep wire changes versioned. The independent Rust manifest crate prevents test dependencies entering mobile builds.
+The [JSON Schema](../packages/avatar-bundle/manifest.schema.json) fixes the directory envelope. Run `node packages/avatar-bundle/generate.mjs` to regenerate the schema, the `AvatarManifest` TypeScript type and the engine's serde types (`crates/gaussian-engine/src/manifest.rs`) from one field inventory. The generated Rust also checks the schema's enums, string lengths and digest pattern. Keep wire changes versioned.
 
-## Ingestion
+## Loading
 
-Call `loadAvatarBundle(source, target, deviceBudget?)` with target visionOS27, androidXR or standalone. Supply manifest as UTF-8 text, read(relativePath, expectedBytes) returning an owned ArrayBuffer and sha256(buffer) returning lowercase hex from a trusted native digest provider. The host adapter must restrict access to a single directory, reject symlinks and bound reads before allocation. Verify the origin of the manifest independently. Checksums detect corruption and do not authenticate a sender.
+```ts
+import { Avatar, getGaussianErrorCode } from 'gaussianexpo';
 
-The reader accepts fixed paths only. The manifest is capped at 65,536 JS code units and declared payloads at 512 MiB combined. The first phase supports one variant per directory. Capacity rejection occurs before payload reads using the smallest project, manifest and device budget. The host can offer a smaller variant or an authorized streaming session. No automatic uploads.
+const avatar = await Avatar.load(
+  { manifest, read: (path, expectedBytes) => readFromBundle(path, expectedBytes) },
+  { target: 'androidXR', maxSplatCount: 150000 },
+);
+// avatar.profile is 'head-v4' or 'body-v4'. Pass avatar.scene to GaussianView.
+// Call avatar.dispose() when the screen goes away.
+```
+
+`manifest` is `manifest.json` decoded as UTF-8. `read` resolves with the bundle file at `path` (`splats.ply`, `splats.spz` or `rig.gnmpack`) and must deliver exactly `expectedBytes` bytes. The app's transport must keep reads inside one bundle directory or origin, reject symlinks and redirects, and stop a stream at `expectedBytes`. Verify the origin of the manifest separately. SHA-256 detects corruption; it does not authenticate the sender.
+
+The engine does the rest, in Rust, in this order. A failure rejects with the code shown, and anything already created is released.
+
+1. Parse the manifest: at most 64 KiB, no unknown fields, every schema rule and the cross-field rules below (`E_MANIFEST_INVALID`). An invalid `maxSplatCount` is `E_INVALID_ARGUMENT`.
+2. Compare `splatCount` with the smallest of the target's `splatBudget`, the device cap (150,000 for `visionOS27`, 300,000 for `androidXR`, 400,000 for `standalone`) and `maxSplatCount` (`E_CLOUD_TOO_LARGE`). This happens before any read.
+3. Read the cloud, then the rig (`E_ASSET_READ` if `read` rejects or the length differs).
+4. Check each SHA-256 (`E_HASH_MISMATCH`).
+5. Decode both. The cloud must decode with no skipped splats, `splatCount` splats and `shDegree` (`E_FILE_INVALID`).
+6. Derive the profile from the rig: 68 expressions and 4 joints is `head-v4`, 383 and 64 is `body-v4` (`E_PROFILE_UNSUPPORTED` otherwise).
+7. Bind the cloud to the rig with the manifest's alignment (`E_FILE_INVALID` if it does not fit).
+
+The cross-field rules: `visionOS27` uses `realitykit` with `bufferPadding` 256, `androidXR` uses `openxr-vulkan`, `standalone` uses `metal` or `vulkan`; every `splatBudget` and `splatCount` is above zero; `shDegree` is at least the target's; the alignment scale is positive and its rotation a unit quaternion; `refresh.sums` and `refresh.decoderSha256` appear together; the cloud and rig add up to at most 512 MiB; a `dynamic` entry has a nonzero rank and at most 16,777,216 texels, with `index` and `basis` lengths that match.
 
 | Entry | Meaning |
 | --- | --- |
@@ -19,7 +40,7 @@ The reader accepts fixed paths only. The manifest is capped at 65,536 JS code un
 | refresh/sums.bin | Optional opaque sidecar state tied to decoderSha256 and revision. Playback ignores its contents. |
 | face_tracks.bin | Reserved opaque bytes. No tracking implementation. |
 
-Every declared entry passes length and digest checks before Nitro loads the cloud and rig. The result carries scene, rig, binding, maxDistance, manifest and optional verified dynamic buffers. The loader never runs a graph. Phase 4 must check index bounds and finite coefficients before use. Missing dynamic data goes directly through GaussianScene.load, GnmRig.load and bindToRig. No render loop changes.
+`Avatar.load` reads only the cloud and the rig. The manifest rules apply to the optional entries, but their files are not read. The bundle check below verifies their digests for bundles that tools write. Whatever reads them later must check index bounds and finite coefficients before use.
 
 ## Reproduction
 
@@ -28,8 +49,7 @@ From the repository root with Node 24 and a Vulkan or Metal adapter, run
 ```sh
 export BUNDLE_FIXTURE="$(mktemp -d)/synthetic"
 node packages/avatar-bundle/fixture.mjs "$BUNDLE_FIXTURE"
-node packages/avatar-bundle/test.mjs
 cargo test --manifest-path packages/avatar-bundle/rust/Cargo.toml --release
 ```
 
-The fixture copies the existing synthetic PLY and writes a one-triangle root rig. The Node tests exercise the ingestion boundary with test doubles. Rust verifies the shared fixture and compares bound offscreen pixels with the original asset. Neither needs a learned checkpoint. For full example builds, offline/* pull request branches require the preverified GNM cache. TODO(EXTERNAL) Supply the matching Body v4 NPZ on a cache miss. No private reference media belongs in CI.
+The fixture copies the existing synthetic PLY and writes a one-triangle root rig. `tests/bundle.rs` checks any bundle directory with the engine's own manifest rules and digests, for every target, and CI also runs it on the sidecar pipeline's output. `tests/parity.rs` compares bound offscreen pixels with the original asset. The engine's unit tests cover each refusal above. Neither needs a learned checkpoint. For full example builds, offline/* pull request branches require the preverified GNM cache. TODO(EXTERNAL) Supply the matching Body v4 NPZ on a cache miss. No private reference media belongs in CI.

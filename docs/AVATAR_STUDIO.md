@@ -30,19 +30,19 @@ Use a fresh output folder for each target and check splatBudget before loading.
 
 ## Mobile
 
-Read a trusted v1 directory with the host's file APIs. Pass its parsed manifest,
-both binary payloads and a native SHA-256 function returning lowercase hex.
-Keep the returned rig alive. The helper checks integrity and refuses dynamic
-bundles because this profile only implements rig driving.
+Serve a trusted v1 directory to `Avatar.load` with the host's file APIs. The engine checks
+the manifest, both SHA-256 digests and the splat cap, and binds the cloud to the rig. A Studio
+export loads as `head-v4`.
 
 ```ts
-import { loadHeadAvatar } from 'gaussianexpo';
+import { Avatar } from 'gaussianexpo';
 
-const { scene, rig, maxDistance } = await loadHeadAvatar({
-  manifest, splats, rig: rigBytes, sha256, splatBudget: 150000,
-});
-// Pass scene to GaussianView. Inspect maxDistance in metres for alignment errors.
-rig.commitFrame({ expression: openXR68Buffer });
+const avatar = await Avatar.load(
+  { manifest, read: (path, expectedBytes) => readFile(bundleDirectory, path, expectedBytes) },
+  { target: 'standalone', maxSplatCount: 150000 },
+);
+// Pass avatar.scene to GaussianView. avatar.binding.maxDistanceM in metres shows alignment errors.
+avatar.rig.commitFrame({ expression: openXR68Buffer });
 ```
 
 Each input is 68 little-endian float32 weights in the order in studio.OPENXR.

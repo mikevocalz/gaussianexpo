@@ -1,11 +1,9 @@
 import { create } from 'zustand';
 import { fetch as send } from 'expo/fetch';
-import { sha256 } from '@noble/hashes/sha2.js';
-import { bytesToHex } from '@noble/hashes/utils.js';
-import { loadHeadAvatar } from 'gaussianexpo';
+import { Avatar } from 'gaussianexpo';
 import { approved, endpoint, review } from './review';
 
-type Preview = Awaited<ReturnType<typeof loadHeadAvatar>> & { track: Float32Array };
+type Preview = { avatar: Avatar; track: Float32Array };
 type Fields = {
   url: string;
   token: string;
@@ -36,10 +34,7 @@ function replace(next: Partial<Fields>, whole?: true) {
   const old = get().preview;
   if (whole) set(next as Fields, true);
   else set(next);
-  if (old && old !== get().preview) {
-    old.scene.dispose();
-    old.rig.dispose();
-  }
+  if (old && old !== get().preview) old.avatar.dispose();
 }
 export function exit() {
   replace(initial(), true);
@@ -75,24 +70,22 @@ export function build() {
     if (result.stage !== 'review')
       throw Error('Studio could not reconstruct this capture. Check model files and retry.');
     set({ busy: 'Verifying the avatar…' });
-    const manifest = await (await request('/manifest.json')).json();
-    const read = async (path: string) => (await request(path)).arrayBuffer();
-    const head = await loadHeadAvatar({
-      manifest,
-      splats: await read('/splats.ply'),
-      rig: await read('/rig.gnmpack'),
-      splatBudget: 150000,
-      sha256: async (bytes) => bytesToHex(sha256(new Uint8Array(bytes))),
-    });
-    const track = new Float32Array(await read('/motion.f32'));
-    if (track.length !== 600 * 68 || !track.every((v) => v >= 0 && v <= 1)) {
-      head.scene.dispose();
-      head.rig.dispose();
-      throw Error('Invalid motion track');
+    const manifest = await (await request('/manifest.json')).text();
+    const read = async (path: string) => (await request('/' + path)).arrayBuffer();
+    const avatar = await Avatar.load({ manifest, read }, { target: 'standalone', maxSplatCount: 150000 });
+    const track = await read('motion.f32')
+      .then((bytes) => new Float32Array(bytes))
+      .catch((error: unknown) => {
+        avatar.dispose();
+        throw error;
+      });
+    if (avatar.profile !== 'head-v4' || track.length !== 600 * 68 || !track.every((v) => v >= 0 && v <= 1)) {
+      avatar.dispose();
+      throw Error('Studio returned something other than a Head v4 avatar with its motion track');
     }
     replace({
       phase: 'preview',
-      preview: { ...head, track },
+      preview: { avatar, track },
       ready: false,
       checks: review.map(() => false),
     });

@@ -96,6 +96,11 @@ fn every_failure_status_has_a_distinct_code() {
         GaussianStatus::Internal,
         GaussianStatus::BindingStale,
         GaussianStatus::RegionUnavailable,
+        GaussianStatus::ManifestInvalid,
+        GaussianStatus::AssetRead,
+        GaussianStatus::HashMismatch,
+        GaussianStatus::CloudTooLarge,
+        GaussianStatus::ProfileUnsupported,
     ];
     let codes: Vec<&str> = statuses.iter().map(|status| status.code()).collect();
     assert_eq!(
@@ -107,7 +112,12 @@ fn every_failure_status_has_a_distinct_code() {
             "E_GPU_LOST",
             "E_INTERNAL",
             "E_BINDING_STALE",
-            "E_REGION_UNAVAILABLE"
+            "E_REGION_UNAVAILABLE",
+            "E_MANIFEST_INVALID",
+            "E_ASSET_READ",
+            "E_HASH_MISMATCH",
+            "E_CLOUD_TOO_LARGE",
+            "E_PROFILE_UNSUPPORTED"
         ]
     );
     assert_eq!(GaussianStatus::Ok.code(), "");

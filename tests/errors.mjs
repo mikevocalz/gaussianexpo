@@ -11,6 +11,9 @@ test('reads the code wherever Nitro puts the native message', () => {
   assert.equal(getGaussianErrorCode({ message: '[E_GPU_LOST] device lost' }), 'E_GPU_LOST');
   assert.equal(getGaussianErrorCode(new Error('[E_BINDING_STALE] bind again')), 'E_BINDING_STALE');
   assert.equal(getGaussianErrorCode(new Error('[E_REGION_UNAVAILABLE] no hands')), 'E_REGION_UNAVAILABLE');
+  for (const code of ['E_MANIFEST_INVALID', 'E_ASSET_READ', 'E_HASH_MISMATCH', 'E_CLOUD_TOO_LARGE', 'E_PROFILE_UNSUPPORTED']) {
+    assert.equal(getGaussianErrorCode(new Error(`Avatar.load(...): [${code}] details`)), code);
+  }
 });
 
 test('returns undefined for anything that is not a known code', () => {

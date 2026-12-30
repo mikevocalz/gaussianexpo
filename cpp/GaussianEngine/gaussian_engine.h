@@ -17,7 +17,7 @@
 /**
  * Changes when the ABI does. Callers compare it with their header.
  */
-#define GAUSSIAN_ABI_VERSION 8
+#define GAUSSIAN_ABI_VERSION 9
 
 /**
  * File formats. Values outside this list are errors.
@@ -98,6 +98,27 @@
  * Right.
  */
 #define GAUSSIAN_SIDE_RIGHT 1
+
+/**
+ * No conversation state, for `GaussianDriverInput::conversation`: speaking while the speech
+ * track is voiced. Values outside this list are errors.
+ */
+#define GAUSSIAN_CONVERSATION_AUTO 0
+
+/**
+ * Listening.
+ */
+#define GAUSSIAN_CONVERSATION_LISTENING 1
+
+/**
+ * Speaking.
+ */
+#define GAUSSIAN_CONVERSATION_SPEAKING 2
+
+/**
+ * Thinking.
+ */
+#define GAUSSIAN_CONVERSATION_THINKING 3
 
 /**
  * Result of a call. On failure, `gaussian_last_error` starts with the status code in brackets,
@@ -408,6 +429,22 @@ typedef struct GaussianDriverOptions {
    * Targets at `targets`.
    */
   size_t target_count;
+  /**
+   * One null-terminated name per target, or null when `target_count` is zero.
+   */
+  const char *const *target_names;
+  /**
+   * Non-zero turns idle motion on.
+   */
+  uint8_t idle;
+  /**
+   * Seeds idle motion.
+   */
+  uint64_t idle_seed;
+  /**
+   * Non-zero when the rig's channels are the 68 `OpenXR` channels in order (`head-v4`).
+   */
+  uint8_t openxr_face;
 } GaussianDriverOptions;
 
 /**
@@ -506,6 +543,14 @@ typedef struct GaussianDriverInput {
    * Floats at `pose_weights`.
    */
   size_t pose_weights_length;
+  /**
+   * One of the `GAUSSIAN_CONVERSATION_` values.
+   */
+  uint32_t conversation;
+  /**
+   * Where idle gaze rests, or null for straight ahead.
+   */
+  const struct GaussianEye *look;
 } GaussianDriverInput;
 
 /**

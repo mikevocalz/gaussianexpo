@@ -1,3 +1,5 @@
+import type { ConversationState } from './ConversationState';
+import type { EyeDirection } from './EyeDirection';
 import type { FaceSample } from './FaceSample';
 import type { GazeSample } from './GazeSample';
 import type { HandsSample } from './HandsSample';
@@ -15,4 +17,16 @@ export interface DriverInput {
   gaze?: GazeSample;
   hands?: HandsSample;
   pose?: PoseSample;
+  /**
+   * Shapes idle motion. Ignored unless {@linkcode AvatarDriverOptions.idle} is set.
+   * @default `speaking` while the speech track is voiced, otherwise `listening`
+   */
+  conversation?: ConversationState;
+  /**
+   * Where idle gaze rests, in avatar-local radians, for example toward the other person in a call.
+   * Saccades and gaze breaks move around it, and the head follows partway. Ignored unless
+   * {@linkcode AvatarDriverOptions.idle} is set.
+   * @default straight ahead
+   */
+  lookDirection?: EyeDirection;
 }

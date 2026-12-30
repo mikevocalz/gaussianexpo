@@ -10,7 +10,8 @@ namespace margelo::nitro::gaussianexpo {
 class HybridAvatarDriver final : public HybridAvatarDriverSpec {
 public:
   /// Makes the new driver the rig's one writer. Throws `E_RIG_OWNED` if the rig has one.
-  HybridAvatarDriver(uint32_t rig, size_t expressionCount, const AvatarDriverOptions& options);
+  /// `openxrFace` says the rig's channels are the 68 OpenXR channels in order (`head-v4`).
+  HybridAvatarDriver(uint32_t rig, size_t expressionCount, bool openxrFace, const AvatarDriverOptions& options);
 
   void update(const DriverInput& input) override;
   void reset() override;

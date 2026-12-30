@@ -6,7 +6,10 @@ use std::sync::{
 use gaussian_core::glam::Vec3;
 use gaussian_gnm::{GnmModel, GnmState, ModelError, Parameter, ParameterError};
 
-use crate::driver::{DriverError, Input, Options, Solved, Solver};
+use crate::{
+    driver::{DriverError, Input, Options, Solved, Solver},
+    idle::Idle,
+};
 
 /// Tokens handed to drivers. Never reused, so a disposed driver cannot drive a later one's rig.
 static DRIVER_TOKENS: AtomicU64 = AtomicU64::new(1);
@@ -29,6 +32,7 @@ pub struct Rig {
 struct Driven {
     token: u64,
     solver: Solver,
+    idle: Option<Idle>,
     /// The time of the last input since creation or reset.
     last: Option<f64>,
 }
@@ -96,8 +100,8 @@ impl Rig {
     /// Solves the latest input of the current driver, if it is still the current one.
     fn solve(&self, input: Option<(u64, Input)>) -> Option<Solved> {
         let (token, input) = input?;
-        let driver = self.driver();
-        driver.as_ref().filter(|d| d.token == token).map(|d| d.solver.solve(&input))
+        let mut driver = self.driver();
+        driver.as_mut().filter(|d| d.token == token).map(|d| d.solver.solve(&input, d.idle.as_mut()))
     }
 
     /// Locks the pose with its mesh up to date.
@@ -190,7 +194,8 @@ impl Rig {
             return Err(DriverError::Owned);
         }
         let token = DRIVER_TOKENS.fetch_add(1, Ordering::Relaxed);
-        *driver = Some(Driven { token, solver, last: None });
+        let idle = solver.idle();
+        *driver = Some(Driven { token, solver, idle, last: None });
         Ok(token)
     }
 
@@ -219,6 +224,9 @@ impl Rig {
         let mut guard = self.driver();
         let driver = guard.as_mut().filter(|d| d.token == token).ok_or(DriverError::Released)?;
         driver.last = None;
+        if let Some(idle) = &mut driver.idle {
+            idle.reset();
+        }
         let mut pending = self.pending();
         pending.input = None;
         pending.expression = Some(vec![0.0; self.model.expression_len()]);
@@ -260,7 +268,15 @@ mod tests {
     use crate::driver::{Face, Pose as DriverPose};
 
     fn input(time: f64) -> Input {
-        Input { time, face: None, gaze: [None, None], hands: [None, None], pose: None }
+        Input {
+            time,
+            face: None,
+            gaze: [None, None],
+            hands: [None, None],
+            pose: None,
+            conversation: None,
+            look: None,
+        }
     }
 
     /// Vertex 0 moves +1 m in x with expression 0, and every vertex with the translation.

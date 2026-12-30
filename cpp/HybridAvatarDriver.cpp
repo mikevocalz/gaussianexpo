@@ -2,6 +2,7 @@
 #include "EngineError.hpp"
 #include "Floats.hpp"
 #include <array>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -29,10 +30,39 @@ GaussianEye eye(const EyeDirection& direction) {
   return {static_cast<float>(direction.yawRadians), static_cast<float>(direction.pitchRadians)};
 }
 
+uint64_t seed(const IdleOptions& idle) {
+  const double value = idle.seed.value_or(1);
+  if (!(value >= 0 && value <= 9007199254740991.0) || value != std::floor(value)) {
+    throw std::invalid_argument("[E_INVALID_ARGUMENT] idle.seed must be a whole number from 0 to 2^53 - 1");
+  }
+  return static_cast<uint64_t>(value);
+}
+
+uint32_t conversation(const std::optional<ConversationState>& state) {
+  if (!state.has_value()) {
+    return GAUSSIAN_CONVERSATION_AUTO;
+  }
+  switch (*state) {
+    case ConversationState::LISTENING:
+      return GAUSSIAN_CONVERSATION_LISTENING;
+    case ConversationState::SPEAKING:
+      return GAUSSIAN_CONVERSATION_SPEAKING;
+    case ConversationState::THINKING:
+      return GAUSSIAN_CONVERSATION_THINKING;
+  }
+  throw std::invalid_argument("[E_INVALID_ARGUMENT] unknown conversation state");
+}
+
 } // namespace
 
-HybridAvatarDriver::HybridAvatarDriver(uint32_t rig, size_t expressionCount, const AvatarDriverOptions& options) {
+HybridAvatarDriver::HybridAvatarDriver(uint32_t rig, size_t expressionCount, bool openxrFace,
+                                       const AvatarDriverOptions& options) {
   GaussianDriverOptions native{};
+  native.openxr_face = openxrFace ? 1 : 0;
+  if (options.idle.has_value()) {
+    native.idle = 1;
+    native.idle_seed = seed(*options.idle);
+  }
   if (options.speechTrack.has_value()) {
     native.speech = floats(options.speechTrack->frames, native.speech_length);
     native.speech_frames_per_second = options.speechTrack->framesPerSecond;
@@ -57,8 +87,10 @@ HybridAvatarDriver::HybridAvatarDriver(uint32_t rig, size_t expressionCount, con
     native.hand_binding_count = bindings.size();
   }
   std::vector<float> targets;
+  std::vector<const char*> names;
   if (options.expressionTargets.has_value()) {
     targets.reserve(options.expressionTargets->size() * expressionCount);
+    names.reserve(options.expressionTargets->size());
     for (size_t index = 0; index < options.expressionTargets->size(); index++) {
       size_t count = 0;
       const float* delta = floats((*options.expressionTargets)[index].delta, count);
@@ -67,8 +99,10 @@ HybridAvatarDriver::HybridAvatarDriver(uint32_t rig, size_t expressionCount, con
                                     std::to_string(count) + " values, expected " + std::to_string(expressionCount));
       }
       targets.insert(targets.end(), delta, delta + count);
+      names.push_back((*options.expressionTargets)[index].name.c_str());
     }
     native.targets = targets.data();
+    native.target_names = names.data();
     native.target_count = options.expressionTargets->size();
     _optionsSize += targets.size() * sizeof(float);
   }
@@ -125,6 +159,12 @@ void HybridAvatarDriver::update(const DriverInput& input) {
     if (pose.expressionWeights.has_value()) {
       native.pose_weights = floats(*pose.expressionWeights, native.pose_weights_length);
     }
+  }
+  native.conversation = conversation(input.conversation);
+  GaussianEye look{};
+  if (input.lookDirection.has_value()) {
+    look = eye(*input.lookDirection);
+    native.look = &look;
   }
   check(gaussian_driver_update(_driver.get(), &native));
 }

@@ -163,6 +163,8 @@ The `head-v4` face channel order is the `XR_ANDROID_face_tracking` order. Studio
 
 Slice 6 matches this record. `background` is checked natively: each component must be from 0 to 1.
 
+Slice 7 goes beyond this record. On 2026-12-30 the owner chose to generate idle motion natively in the driver, rather than in a JS layer feeding `pose` and `gaze`, so that a persona looks alive with no tracking and per-frame maths stays off the JS thread (F8). It adds `AvatarDriverOptions.idle` (`IdleOptions`, a seed), `DriverInput.conversation` (`ConversationState`) and `DriverInput.lookDirection`. The timings follow a study of a hand-tuned production persona. Idle signals merge by maximum under tracked channels, and idle rotations compose onto the pose of untracked joints. On `body-v4`, facial idle motion needs expression targets named after OpenXR channels, because the 383 GNM channels have no published mapping to them.
+
 ## Consequences
 
 - Easier: one loader, one writer, and errors an app can switch on.

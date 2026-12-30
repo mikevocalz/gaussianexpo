@@ -5,9 +5,15 @@
 //! - Eyes: gaze, else pose, else rest.
 //! - Bound hand joints: tracked hand, else pose, else rest.
 //! - Every other joint and the root translation: pose, else rest.
+//!
+//! With idle motion on, idle expression signals merge by maximum under tracked channels, and idle
+//! rotations compose onto every joint that no tracking drives.
 
 use gaussian_core::glam::{Quat, Vec3};
 use gaussian_gnm::GnmModel;
+
+pub use crate::idle::Conversation;
+use crate::idle::{CHANNELS, Context, Idle, OPENXR, Signal};
 
 /// Joints in an `OpenXR` hand, in `XrHandJointEXT` order.
 pub const XR_HAND_JOINTS: usize = 26;
@@ -85,7 +91,27 @@ pub struct Options {
     /// Calibration for tracked hands.
     pub hands: Vec<HandBinding>,
     /// Expression deltas from neutral, in rig order, blended by [`Pose::weights`].
-    pub targets: Vec<Vec<f32>>,
+    pub targets: Vec<Target>,
+    /// Idle motion, if on.
+    pub idle: Option<IdleSetup>,
+}
+
+/// A named expression delta from neutral.
+#[derive(Clone, Debug)]
+pub struct Target {
+    /// Idle motion drives targets named after `OpenXR` channels, such as `eyes_closed_l`.
+    pub name: String,
+    /// One coefficient per expression channel.
+    pub delta: Vec<f32>,
+}
+
+/// How idle motion is generated.
+#[derive(Clone, Copy, Debug)]
+pub struct IdleSetup {
+    /// Seeds every idle choice.
+    pub seed: u64,
+    /// Whether the rig's expression channels are the 68 `OpenXR` channels in order (`head-v4`).
+    pub openxr_face: bool,
 }
 
 /// Tracked face weights in rig order.
@@ -140,6 +166,10 @@ pub struct Input {
     pub hands: [Option<Hand>; 2],
     /// The app's pose.
     pub pose: Option<Pose>,
+    /// Shapes idle motion. `None` means speaking while the speech track is voiced.
+    pub conversation: Option<Conversation>,
+    /// Where idle gaze rests. `None` means straight ahead.
+    pub look: Option<Eye>,
 }
 
 /// One solved frame.
@@ -163,6 +193,28 @@ struct Binding {
     basis: Quat,
 }
 
+/// Where idle expression signals go.
+#[derive(Clone, Copy, Debug)]
+enum Write {
+    Channel(usize),
+    Target(usize),
+}
+
+/// Idle motion resolved against one rig.
+#[derive(Debug)]
+struct IdleRig {
+    seed: u64,
+    writes: Vec<(Signal, Write, f32)>,
+    head: Option<usize>,
+    neck: Option<usize>,
+    arms: [Option<usize>; 2],
+    elbows: [Option<usize>; 2],
+    hands: [Option<usize>; 2],
+    fingers: Vec<usize>,
+    /// Whether each speech frame is voiced.
+    voiced: Vec<bool>,
+}
+
 /// Options checked against one model, ready to solve frames.
 #[derive(Debug)]
 pub struct Solver {
@@ -174,6 +226,7 @@ pub struct Solver {
     bindings: Vec<Binding>,
     /// Rotation offsets of the eye joints, indexed by [`Side`].
     eyes: [Option<usize>; 2],
+    idle: Option<IdleRig>,
 }
 
 fn finite(values: &[f32], name: &str) -> Result<(), DriverError> {
@@ -238,11 +291,11 @@ impl Solver {
             .targets
             .iter()
             .enumerate()
-            .map(|(k, delta)| {
+            .map(|(k, target)| {
                 let name = format!("expressionTargets[{k}].delta");
-                length(delta, expressions, &name)?;
-                finite(delta, &name)?;
-                Ok(delta.iter().copied().enumerate().filter(|&(_, d)| d != 0.0).collect())
+                length(&target.delta, expressions, &name)?;
+                finite(&target.delta, &name)?;
+                Ok(target.delta.iter().copied().enumerate().filter(|&(_, d)| d != 0.0).collect())
             })
             .collect::<Result<_, DriverError>>()?;
         let eyes = [find("left_eye"), find("right_eye")];
@@ -277,7 +330,14 @@ impl Solver {
                 })
             })
             .collect::<Result<_, DriverError>>()?;
-        Ok(Self { expressions, joints: names.len(), speech: options.speech, targets, bindings, eyes })
+        let idle = options.idle.map(|setup| idle_rig(model, &options, setup, &find, &used)).transpose()?;
+        Ok(Self { expressions, joints: names.len(), speech: options.speech, targets, bindings, eyes, idle })
+    }
+
+    /// A fresh idle generator for this solver's options, if idle motion is on.
+    #[must_use]
+    pub(crate) fn idle(&self) -> Option<Idle> {
+        self.idle.as_ref().map(|rig| Idle::new(rig.seed))
     }
 
     /// Checks an input before it is stored, so that solving cannot fail.
@@ -301,6 +361,11 @@ impl Solver {
             {
                 return Err(invalid(format!("{name} must be finite")));
             }
+        }
+        if let Some(look) = input.look
+            && !(look.yaw.is_finite() && look.pitch.is_finite())
+        {
+            return Err(invalid("lookDirection must be finite"));
         }
         if input.gaze.iter().any(Option::is_some) && self.eyes.iter().any(Option::is_none) {
             return Err(invalid("gaze needs single left_eye and right_eye joints"));
@@ -336,36 +401,59 @@ impl Solver {
         Ok(())
     }
 
-    /// The frame for a checked input.
+    /// The frame for a checked input. `idle` must come from [`Solver::idle`] and is advanced to
+    /// the input's time.
     #[must_use]
-    pub fn solve(&self, input: &Input) -> Solved {
-        let speech = self.speech.as_ref().and_then(|track| {
-            let index = (input.time * track.frames_per_second + 1e-9).floor() as usize;
-            track.frames.chunks_exact(self.expressions).nth(index)
-        });
+    pub(crate) fn solve(&self, input: &Input, idle: Option<&mut Idle>) -> Solved {
+        let frame_index =
+            self.speech.as_ref().map(|track| (input.time * track.frames_per_second + 1e-9).floor() as usize);
+        let speech = self
+            .speech
+            .as_ref()
+            .zip(frame_index)
+            .and_then(|(track, index)| track.frames.chunks_exact(self.expressions).nth(index));
+        let tracked =
+            |i: usize| input.face.as_ref().is_some_and(|face| face.tracked.as_ref().is_none_or(|t| t[i]));
         let mut expression: Vec<f32> = (0..self.expressions)
             .map(|i| match &input.face {
-                Some(face) if face.tracked.as_ref().is_none_or(|t| t[i]) => face.weights[i],
+                Some(face) if tracked(i) => face.weights[i],
                 _ => speech.map_or(0.0, |frame| frame[i]),
             })
             .collect();
         let pose = input.pose.as_ref();
-        if let Some(weights) = pose.and_then(|p| p.weights.as_ref()) {
-            for (target, &weight) in self.targets.iter().zip(weights) {
-                for &(i, delta) in target {
-                    expression[i] += weight * delta;
+        let mut weights =
+            pose.and_then(|p| p.weights.clone()).unwrap_or_else(|| vec![0.0; self.targets.len()]);
+        let idle = self
+            .idle
+            .as_ref()
+            .zip(idle)
+            .map(|(rig, idle)| (rig, idle.sample(input.time, self.context(rig, input, frame_index))));
+        if let Some((rig, frame)) = &idle {
+            for &(signal, write, gain) in &rig.writes {
+                let value = gain * frame.signals[signal as usize];
+                match write {
+                    Write::Channel(i) if !tracked(i) => expression[i] = expression[i].max(value),
+                    Write::Channel(_) => {}
+                    Write::Target(k) => weights[k] = weights[k].max(value),
                 }
+            }
+        }
+        for (target, &weight) in self.targets.iter().zip(&weights) {
+            for &(i, delta) in target {
+                expression[i] += weight * delta;
             }
         }
 
         let mut rotations =
             pose.and_then(|p| p.rotations.clone()).unwrap_or_else(|| vec![0.0; self.joints * 3]);
-        let mut write = |offset: usize, v: Vec3| rotations[offset..offset + 3].copy_from_slice(&v.to_array());
+        let mut driven = Vec::new();
+        let mut write = |offset: usize, v: Vec3| {
+            rotations[offset..offset + 3].copy_from_slice(&v.to_array());
+            driven.push(offset);
+        };
         for (eye, offset) in input.gaze.iter().zip(self.eyes) {
             if let (Some(eye), Some(offset)) = (eye, offset) {
-                let yaw = eye.yaw.clamp(-MAX_EYE_YAW, MAX_EYE_YAW);
-                let pitch = eye.pitch.clamp(-MAX_EYE_PITCH, MAX_EYE_PITCH);
-                write(offset, axis_angle(Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-pitch)));
+                write(offset, axis_angle(gaze(eye.yaw, eye.pitch)));
             }
         }
         for b in &self.bindings {
@@ -379,9 +467,127 @@ impl Solver {
             write(b.offset, axis_angle(b.basis.inverse() * delta * b.basis));
         }
 
-        let translation = pose.and_then(|p| p.translation).unwrap_or(Vec3::ZERO);
+        let mut translation = pose.and_then(|p| p.translation).unwrap_or(Vec3::ZERO);
+        if let Some((rig, frame)) = idle {
+            let mut add = |offset: Option<usize>, rotation: Quat| {
+                if let Some(offset) = offset.filter(|offset| !driven.contains(offset)) {
+                    let base = Quat::from_scaled_axis(Vec3::from_slice(&rotations[offset..offset + 3]));
+                    rotations[offset..offset + 3].copy_from_slice(&axis_angle(base * rotation).to_array());
+                }
+            };
+            let scaled = |v: [f32; 3]| Quat::from_scaled_axis(Vec3::from_array(v));
+            for offset in self.eyes {
+                add(offset, gaze(frame.eyes[0], frame.eyes[1]));
+            }
+            add(rig.head, scaled(frame.head));
+            add(rig.neck, scaled(frame.neck));
+            for side in 0..2 {
+                add(rig.arms[side], scaled(frame.arms[side]));
+                add(rig.elbows[side], scaled(frame.elbows[side]));
+                add(rig.hands[side], scaled(frame.hands[side]));
+            }
+            for &offset in &rig.fingers {
+                add(Some(offset), scaled(frame.fingers));
+            }
+            translation += Vec3::from_array(frame.translation);
+        }
         Solved { expression, rotations, translation }
     }
+
+    fn context(&self, rig: &IdleRig, input: &Input, frame: Option<usize>) -> Context {
+        let voiced_at = |index: usize| rig.voiced.get(index).copied().unwrap_or(false);
+        let fps = self.speech.as_ref().map_or(1.0, |track| track.frames_per_second);
+        let window = (0.5 * fps).ceil() as usize;
+        let (voiced, onset_in, near_speech) = frame.map_or((false, None, false), |index| {
+            let voiced = voiced_at(index);
+            let onset = (!voiced)
+                .then(|| (index + 1..=index + window).find(|&i| voiced_at(i)))
+                .flatten()
+                .map(|i| i as f64 / fps - input.time);
+            let near = (index.saturating_sub(window)..=index + window).any(voiced_at);
+            (voiced, onset, near)
+        });
+        let conversation = input.conversation.unwrap_or(if near_speech {
+            Conversation::Speaking
+        } else {
+            Conversation::Listening
+        });
+        let look = input.look.map_or([0.0; 2], |eye| [eye.yaw, eye.pitch]);
+        Context { conversation, voiced, onset_in, look }
+    }
+}
+
+/// Resolves idle motion against a rig: which channels or targets it writes and which joints it moves.
+fn idle_rig(
+    model: &GnmModel,
+    options: &Options,
+    setup: IdleSetup,
+    find: &impl Fn(&str) -> Option<usize>,
+    used: &[usize],
+) -> Result<IdleRig, DriverError> {
+    let expressions = model.expression_len();
+    let names = model.joint_names();
+    if setup.openxr_face && expressions != OPENXR.len() {
+        return Err(invalid(format!("an OpenXR face has {} channels, not {expressions}", OPENXR.len())));
+    }
+    let writes = CHANNELS
+        .iter()
+        .filter_map(|&(signal, channel, gain)| {
+            let write = if setup.openxr_face {
+                OPENXR.iter().position(|&name| name == channel).map(Write::Channel)
+            } else {
+                options.targets.iter().position(|t| t.name == channel).map(Write::Target)
+            };
+            write.map(|write| (signal, write, gain))
+        })
+        .collect();
+    let fingers = names
+        .iter()
+        .enumerate()
+        .filter(|(i, name)| is_finger(name) && !used.contains(&(i * 3)))
+        .map(|(i, _)| i * 3)
+        .collect();
+    let voiced = options.speech.as_ref().map_or_else(Vec::new, |track| voicing(track, expressions));
+    Ok(IdleRig {
+        seed: setup.seed,
+        writes,
+        head: find("head"),
+        neck: find("neck"),
+        arms: [find("left_arm"), find("right_arm")],
+        elbows: [find("left_elbow"), find("right_elbow")],
+        hands: [find("left_hand"), find("right_hand")],
+        fingers,
+        voiced,
+    })
+}
+
+/// An eye rotation within the gaze limits.
+fn gaze(yaw: f32, pitch: f32) -> Quat {
+    let yaw = yaw.clamp(-MAX_EYE_YAW, MAX_EYE_YAW);
+    let pitch = pitch.clamp(-MAX_EYE_PITCH, MAX_EYE_PITCH);
+    Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-pitch)
+}
+
+/// Body v4 finger joints, such as `left_hand_index_2`.
+fn is_finger(name: &str) -> bool {
+    ["index", "middle", "ring", "pinky"].iter().any(|finger| {
+        name.split_once("_hand_")
+            .and_then(|(_, rest)| rest.strip_prefix(finger))
+            .is_some_and(|rest| matches!(rest, "_1" | "_2" | "_3"))
+    })
+}
+
+/// Whether each frame is voiced: its size is above 15% of the track's 95th percentile.
+fn voicing(track: &SpeechTrack, expressions: usize) -> Vec<bool> {
+    let energy: Vec<f32> = track
+        .frames
+        .chunks_exact(expressions)
+        .map(|frame| frame.iter().map(|c| c * c).sum::<f32>().sqrt())
+        .collect();
+    let mut sorted = energy.clone();
+    sorted.sort_by(f32::total_cmp);
+    let p95 = sorted[((sorted.len() - 1) as f32 * 0.95) as usize];
+    energy.iter().map(|&e| p95 > 0.0 && e > 0.15 * p95).collect()
 }
 
 #[cfg(test)]
@@ -396,7 +602,19 @@ mod tests {
     }
 
     fn input(time: f64) -> Input {
-        Input { time, face: None, gaze: [None, None], hands: [None, None], pose: None }
+        Input {
+            time,
+            face: None,
+            gaze: [None, None],
+            hands: [None, None],
+            pose: None,
+            conversation: None,
+            look: None,
+        }
+    }
+
+    fn target(name: &str, delta: [f32; 4]) -> Target {
+        Target { name: name.into(), delta: delta.to_vec() }
     }
 
     fn close(a: &[f32], b: &[f32]) -> bool {
@@ -419,30 +637,33 @@ mod tests {
         let speech =
             SpeechTrack { frames: vec![0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], frames_per_second: 10.0 };
         let solver = Solver::new(&model(), Options { speech: Some(speech), ..Options::default() }).unwrap();
-        assert!(close(&solver.solve(&input(0.05)).expression, &[0.1, 0.2, 0.3, 0.4]));
-        assert!(close(&solver.solve(&input(0.1)).expression, &[0.5, 0.6, 0.7, 0.8]));
-        assert!(close(&solver.solve(&input(0.2)).expression, &[0.0; 4]), "after the track ends");
+        assert!(close(&solver.solve(&input(0.05), None).expression, &[0.1, 0.2, 0.3, 0.4]));
+        assert!(close(&solver.solve(&input(0.1), None).expression, &[0.5, 0.6, 0.7, 0.8]));
+        assert!(close(&solver.solve(&input(0.2), None).expression, &[0.0; 4]), "after the track ends");
 
         let mut tracked = input(0.0);
         tracked.face =
             Some(Face { weights: vec![0.9, 0.0, 0.9, 0.9], tracked: Some(vec![true, true, false, false]) });
-        assert!(close(&solver.solve(&tracked).expression, &[0.9, 0.0, 0.3, 0.4]), "a tracked zero wins");
+        assert!(
+            close(&solver.solve(&tracked, None).expression, &[0.9, 0.0, 0.3, 0.4]),
+            "a tracked zero wins"
+        );
         tracked.face.as_mut().unwrap().tracked = None;
-        assert!(close(&solver.solve(&tracked).expression, &[0.9, 0.0, 0.9, 0.9]));
+        assert!(close(&solver.solve(&tracked, None).expression, &[0.9, 0.0, 0.9, 0.9]));
     }
 
     #[test]
     fn expression_targets_add_below_tracking_and_speech() {
         let options = Options {
-            targets: vec![vec![1.0, 0.0, 0.0, -1.0], vec![0.0, 2.0, 0.0, 0.0]],
+            targets: vec![target("a", [1.0, 0.0, 0.0, -1.0]), target("b", [0.0, 2.0, 0.0, 0.0])],
             ..Options::default()
         };
         let solver = Solver::new(&model(), options).unwrap();
         let mut frame = input(0.0);
         frame.pose = Some(Pose { weights: Some(vec![0.5, 0.25]), ..Pose::default() });
-        assert!(close(&solver.solve(&frame).expression, &[0.5, 0.5, 0.0, -0.5]));
+        assert!(close(&solver.solve(&frame, None).expression, &[0.5, 0.5, 0.0, -0.5]));
         frame.face = Some(Face { weights: vec![0.2; 4], tracked: None });
-        assert!(close(&solver.solve(&frame).expression, &[0.7, 0.7, 0.2, -0.3]));
+        assert!(close(&solver.solve(&frame, None).expression, &[0.7, 0.7, 0.2, -0.3]));
         frame.pose.as_mut().unwrap().weights = Some(vec![1.5, 0.0]);
         assert!(
             matches!(solver.check(&frame), Err(DriverError::Invalid(m)) if m.contains("expressionWeights[0]"))
@@ -457,14 +678,14 @@ mod tests {
         frame.pose = Some(Pose { rotations: Some(pose.clone()), translation: Some(Vec3::X), weights: None });
         frame.gaze[Side::Left as usize] = Some(Eye { yaw: 0.2, pitch: 0.0 });
         frame.gaze[Side::Right as usize] = None;
-        let solved = solver.solve(&frame);
+        let solved = solver.solve(&frame, None);
         assert!(close(&solved.rotations[6..9], &[0.0, 0.2, 0.0]), "{:?}", &solved.rotations[6..9]);
         assert!(close(&solved.rotations[9..12], &pose[9..12]), "an omitted eye keeps the pose");
         assert!(close(&solved.rotations[..6], &pose[..6]));
         assert_eq!(solved.translation, Vec3::X);
 
         frame.gaze[Side::Left as usize] = Some(Eye { yaw: 0.0, pitch: 1.0 });
-        let solved = solver.solve(&frame);
+        let solved = solver.solve(&frame, None);
         assert!(close(&solved.rotations[6..9], &[-MAX_EYE_PITCH, 0.0, 0.0]), "looking up is clamped");
     }
 
@@ -479,13 +700,13 @@ mod tests {
         let mut frame = input(0.0);
         frame.hands[Side::Left as usize] =
             Some(Hand { orientations: orientations.clone(), valid: valid.clone() });
-        assert!(close(&solver.solve(&frame).rotations[12..15], &[0.5, 0.0, 0.0]));
+        assert!(close(&solver.solve(&frame, None).rotations[12..15], &[0.5, 0.0, 0.0]));
 
         valid[6] = false;
         frame.pose = Some(Pose { rotations: Some(vec![0.25; 15]), ..Pose::default() });
         frame.hands[Side::Left as usize] = Some(Hand { orientations, valid });
         assert!(
-            close(&solver.solve(&frame).rotations[12..15], &[0.25; 3]),
+            close(&solver.solve(&frame, None).rotations[12..15], &[0.25; 3]),
             "an invalid joint keeps the pose"
         );
 
@@ -509,7 +730,13 @@ mod tests {
         assert!(bad(speech(vec![0.0; 5], 30.0)).contains("whole frames of 4"));
         assert!(bad(speech(vec![0.0; 4], 0.0)).contains("framesPerSecond"));
         assert!(bad(speech(vec![f32::NAN, 0.0, 0.0, 0.0], 30.0)).contains("not finite"));
-        assert!(bad(Options { targets: vec![vec![0.0; 3]], ..Options::default() }).contains("expected 4"));
+        assert!(
+            bad(Options {
+                targets: vec![Target { name: "a".into(), delta: vec![0.0; 3] }],
+                ..Options::default()
+            })
+            .contains("expected 4")
+        );
         let hands = |b: HandBinding| Options { hands: vec![b], ..Options::default() };
         assert!(bad(hands(HandBinding { joint: "left_eye".into(), ..binding(7, 6) })).contains("is an eye"));
         assert!(
@@ -539,5 +766,117 @@ mod tests {
         frame.pose = None;
         frame.gaze[0] = Some(Eye { yaw: f32::INFINITY, pitch: 0.0 });
         rejects(frame, "gaze.left");
+    }
+
+    fn head_v4() -> GnmModel {
+        GnmModel::from_pack(&named_rig_pack([0; 3], 68, &["neck", "head", "left_eye", "right_eye"])).unwrap()
+    }
+
+    fn idle_on(openxr_face: bool) -> IdleSetup {
+        IdleSetup { seed: 4, openxr_face }
+    }
+
+    /// Solves `seconds` of input at 60 fps with idle motion.
+    fn play(solver: &Solver, seconds: f64, input: impl Fn(f64) -> Input) -> Vec<Solved> {
+        let mut idle = solver.idle().unwrap();
+        (0..(seconds * 60.0) as usize)
+            .map(|i| solver.solve(&input(i as f64 / 60.0), Some(&mut idle)))
+            .collect()
+    }
+
+    #[test]
+    fn idle_blinks_drive_head_v4_channels_unless_tracked() {
+        let solver =
+            Solver::new(&head_v4(), Options { idle: Some(idle_on(true)), ..Options::default() }).unwrap();
+        let frames = play(&solver, 30.0, input);
+        let closed = |f: &Solved| f.expression[12].min(f.expression[13]);
+        assert!(frames.iter().any(|f| closed(f) > 0.99), "blinks close both eyes");
+        assert!(frames.iter().all(|f| (0.05..0.5).contains(&f.expression[32])), "a resting smile");
+
+        let mut tracked = vec![false; 68];
+        tracked[12] = true;
+        let frames = play(&solver, 30.0, |t| Input {
+            face: Some(Face { weights: vec![0.3; 68], tracked: Some(tracked.clone()) }),
+            ..input(t)
+        });
+        assert!(frames.iter().all(|f| (f.expression[12] - 0.3).abs() < 1e-6), "a tracked channel wins");
+        assert!(frames.iter().any(|f| f.expression[13] > 0.99), "untracked channels still blink");
+    }
+
+    #[test]
+    fn idle_eyes_yield_to_tracked_gaze_and_compose_onto_the_pose() {
+        let solver =
+            Solver::new(&head_v4(), Options { idle: Some(idle_on(true)), ..Options::default() }).unwrap();
+        let mut pose = vec![0.0; 12];
+        pose[3] = 0.5;
+        let frames = play(&solver, 20.0, |t| Input {
+            gaze: [Some(Eye { yaw: 0.1, pitch: 0.0 }), None],
+            pose: Some(Pose { rotations: Some(pose.clone()), ..Pose::default() }),
+            ..input(t)
+        });
+        assert!(frames.iter().all(|f| close(&f.rotations[6..9], &[0.0, 0.1, 0.0])), "tracked eye");
+        assert!(frames.iter().any(|f| f.rotations[10].abs() > 0.03), "the untracked eye moves");
+        assert!(frames.iter().all(|f| (f.rotations[3] - 0.5).abs() < 0.05), "the head keeps its pose");
+        assert!(frames.iter().any(|f| f.rotations[4] != 0.0), "and moves around it");
+        assert!(frames.iter().any(|f| f.translation.y > 0.001), "breathing");
+    }
+
+    #[test]
+    fn idle_drives_body_targets_named_after_openxr_channels() {
+        let options = Options {
+            targets: vec![
+                target("eyes_closed_l", [0.0, 0.0, 1.0, 0.0]),
+                target("custom", [1.0, 0.0, 0.0, 0.0]),
+            ],
+            idle: Some(idle_on(false)),
+            ..Options::default()
+        };
+        let solver = Solver::new(&model(), options).unwrap();
+        let frames = play(&solver, 30.0, input);
+        assert!(frames.iter().any(|f| f.expression[2] > 0.99), "the eyes_closed_l target blinks");
+        assert!(frames.iter().all(|f| f.expression[0] == 0.0), "other targets stay at their weight");
+        let mismatched = Options { idle: Some(idle_on(true)), ..Options::default() };
+        assert!(
+            matches!(Solver::new(&model(), mismatched), Err(DriverError::Invalid(m)) if m.contains("OpenXR face"))
+        );
+    }
+
+    #[test]
+    fn speech_sets_the_default_conversation_state() {
+        let mut frames = vec![0.0; 68 * 30];
+        for frame in 10..20 {
+            frames[frame * 68 + 24] = 0.8;
+        }
+        let speech = SpeechTrack { frames, frames_per_second: 10.0 };
+        let solver = Solver::new(
+            &head_v4(),
+            Options { speech: Some(speech), idle: Some(idle_on(true)), ..Options::default() },
+        )
+        .unwrap();
+        let rig = solver.idle.as_ref().unwrap();
+        let context = |time: f64| solver.context(rig, &input(time), Some((time * 10.0 + 1e-9) as usize));
+        assert_eq!(context(0.2).conversation, Conversation::Listening);
+        let before = context(0.7);
+        assert_eq!(before.conversation, Conversation::Speaking);
+        assert!(!before.voiced && before.onset_in.is_some_and(|onset| (onset - 0.3).abs() < 1e-6));
+        assert!(context(1.5).voiced);
+        let thinking = solver.context(
+            rig,
+            &Input { conversation: Some(Conversation::Thinking), ..input(1.5) },
+            Some(15),
+        );
+        assert_eq!(thinking.conversation, Conversation::Thinking);
+        assert!(matches!(
+            solver.check(&Input { look: Some(Eye { yaw: f32::NAN, pitch: 0.0 }), ..input(0.0) }),
+            Err(DriverError::Invalid(m)) if m.contains("lookDirection")
+        ));
+    }
+
+    #[test]
+    fn finger_names_are_body_v4_phalanges() {
+        assert!(is_finger("left_hand_index_1") && is_finger("right_hand_pinky_3"));
+        assert!(
+            !is_finger("left_hand") && !is_finger("left_hand_thumb_1") && !is_finger("left_hand_index_4")
+        );
     }
 }

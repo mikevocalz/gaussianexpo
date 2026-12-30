@@ -13,6 +13,7 @@
 #include <GaussianExpo/HandBinding.hpp>
 #include <vector>
 #include <GaussianExpo/ExpressionTarget.hpp>
+#include <GaussianExpo/IdleOptions.hpp>
 
 namespace margelo::nitro {
 
@@ -21,7 +22,8 @@ namespace margelo::nitro {
     return margelo::nitro::gaussianexpo::AvatarDriverOptions(
       JSIConverter<std::optional<margelo::nitro::gaussianexpo::SpeechTrack>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "speechTrack"))),
       JSIConverter<std::optional<std::vector<margelo::nitro::gaussianexpo::HandBinding>>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "handBindings"))),
-      JSIConverter<std::optional<std::vector<margelo::nitro::gaussianexpo::ExpressionTarget>>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "expressionTargets")))
+      JSIConverter<std::optional<std::vector<margelo::nitro::gaussianexpo::ExpressionTarget>>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "expressionTargets"))),
+      JSIConverter<std::optional<margelo::nitro::gaussianexpo::IdleOptions>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "idle")))
     );
   }
 
@@ -30,6 +32,7 @@ namespace margelo::nitro {
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "speechTrack"), JSIConverter<std::optional<margelo::nitro::gaussianexpo::SpeechTrack>>::toJSI(runtime, arg.speechTrack));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "handBindings"), JSIConverter<std::optional<std::vector<margelo::nitro::gaussianexpo::HandBinding>>>::toJSI(runtime, arg.handBindings));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "expressionTargets"), JSIConverter<std::optional<std::vector<margelo::nitro::gaussianexpo::ExpressionTarget>>>::toJSI(runtime, arg.expressionTargets));
+    obj.setProperty(runtime, PropNameIDCache::get(runtime, "idle"), JSIConverter<std::optional<margelo::nitro::gaussianexpo::IdleOptions>>::toJSI(runtime, arg.idle));
     return obj;
   }
 
@@ -44,6 +47,7 @@ namespace margelo::nitro {
     if (!JSIConverter<std::optional<margelo::nitro::gaussianexpo::SpeechTrack>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "speechTrack")))) return false;
     if (!JSIConverter<std::optional<std::vector<margelo::nitro::gaussianexpo::HandBinding>>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "handBindings")))) return false;
     if (!JSIConverter<std::optional<std::vector<margelo::nitro::gaussianexpo::ExpressionTarget>>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "expressionTargets")))) return false;
+    if (!JSIConverter<std::optional<margelo::nitro::gaussianexpo::IdleOptions>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "idle")))) return false;
     return true;
   }
 

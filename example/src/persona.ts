@@ -1,9 +1,10 @@
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import { GaussianScene, GnmRig } from 'gaussianexpo';
-import { createSynchronizable, isBundleModeEnabled, scheduleOnUI, type Synchronizable } from 'react-native-worklets';
+import { createSynchronizable, isBundleModeEnabled, scheduleOnRN, scheduleOnUI, type Synchronizable } from 'react-native-worklets';
 import mannequin from '../assets/mannequin.splat';
 import personaRig from '../assets/persona.gnmpack';
+import { orDispose } from './orDispose';
 
 export interface Persona {
   scene: GaussianScene;
@@ -19,11 +20,9 @@ async function readAsset(module: number): Promise<ArrayBuffer> {
 /** Loads the mannequin and attaches it to the GNM rig it was sampled from. */
 export async function loadPersona(): Promise<Persona> {
   const [splats, pack] = await Promise.all([readAsset(mannequin), readAsset(personaRig)]);
-  const [scene, rig] = await Promise.all([
-    GaussianScene.load(splats, { format: 'splat', upAxis: 'y-up' }),
-    GnmRig.load(pack),
-  ]);
-  await scene.bindToRig(rig);
+  const scene = await GaussianScene.load(splats, { format: 'splat', upAxis: 'y-up' });
+  const rig = await orDispose([scene], () => GnmRig.load(pack));
+  await orDispose([scene, rig], () => scene.bindToRig(rig));
   return { scene, rig };
 }
 
@@ -39,10 +38,14 @@ export const RAISED_HANDS: Record<string, [number, number, number]> = {
 const LOWER_FACE = [200, 201] as const;
 
 /** Moves the head, hands and mouth on the UI thread until the returned function is called. */
-export function animatePersona({ rig }: Persona): () => void {
+/**
+ * Animates the persona on the UI thread until the returned function is called. `onStopped` runs on
+ * the JS thread after the last frame, when the rig is safe to dispose.
+ */
+export function animatePersona({ rig }: Persona, onStopped: () => void): () => void {
   if (!isBundleModeEnabled()) throw new Error('Bundle Mode is off. Restart Metro with --clear.');
   const isRunning = createSynchronizable(true);
-  scheduleOnUI(animate, rig, isRunning);
+  scheduleOnUI(animate, rig, isRunning, onStopped);
   return () => isRunning.setBlocking(false);
 }
 
@@ -50,7 +53,7 @@ export function animatePersona({ rig }: Persona): () => void {
  * Runs once per frame on the UI runtime, so the persona keeps moving while JavaScript is busy. The
  * rig is the same native object there, and only the two parameter buffers are created.
  */
-function animate(rig: GnmRig, isRunning: Synchronizable<boolean>) {
+function animate(rig: GnmRig, isRunning: Synchronizable<boolean>, onStopped: () => void) {
   'worklet';
   const joints = new Map(rig.jointNames.map((name, index) => [name, index * 3]));
   const rotations = new Float32Array(joints.size * 3);
@@ -64,7 +67,7 @@ function animate(rig: GnmRig, isRunning: Synchronizable<boolean>) {
   const fingers = [...joints.keys()].filter((name) => /_hand_(index|middle|ring|pinky)_[1-3]$/.test(name));
 
   requestAnimationFrame(function draw(time) {
-    if (!isRunning.getBlocking()) return;
+    if (!isRunning.getBlocking()) return scheduleOnRN(onStopped);
     const seconds = time / 1000;
     rotate('head', 0.08 * Math.sin(seconds * 0.7), 0, 0.3 * Math.sin(seconds * 0.5));
     rotate('neck', 0, 0, 0.12 * Math.sin(seconds * 0.5));

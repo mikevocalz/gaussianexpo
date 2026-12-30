@@ -1,6 +1,7 @@
 import { manifestRules, type AvatarManifest, type Payload } from './avatarManifest';
 import type { GaussianScene } from './specs/GaussianScene.nitro';
 import type { GnmRig } from './specs/GnmRig.nitro';
+import { loadPair } from './loadPair';
 
 export interface BundleSource {
   /** UTF-8 manifest, bounded by the transport before decoding. */
@@ -90,7 +91,7 @@ export async function ingestAvatarBundle(
   if (manifest.refresh.sums) await read('refresh/sums.bin', manifest.refresh.sums);
   if (manifest.faceTracks) await read('face_tracks.bin', manifest.faceTracks);
   const d = manifest.dynamic;
-  let dynamic;
+  let dynamic: { index: ArrayBuffer; basis: ArrayBuffer; graph?: ArrayBuffer } | undefined;
   if (d) {
     const index = await read('dynamic/index.bin', d.index);
     const basis = await read('dynamic/basis.bin', d.basis);
@@ -98,11 +99,13 @@ export async function ingestAvatarBundle(
     dynamic = { index, basis, graph };
   }
   // No per-frame JS, no evaluation of optional graphs. All decoding and binding stay in Nitro.
-  const [scene, rig] = await Promise.all([
+  return loadPair(
     scenes.load(cloud, { format: manifest.format, upAxis: manifest.upAxis }), rigs.load(pack),
-  ]);
-  requireValid(scene.skippedCount === 0 && scene.splatCount === manifest.splatCount &&
-    scene.shDegree === manifest.shDegree, 'decoded cloud');
-  const maxDistance = await scene.bindToRig(rig, manifest.alignment);
-  return { scene, rig, manifest, maxDistance, dynamic };
+    async (scene, rig) => {
+      requireValid(scene.skippedCount === 0 && scene.splatCount === manifest.splatCount &&
+        scene.shDegree === manifest.shDegree, 'decoded cloud');
+      const maxDistance = await scene.bindToRig(rig, manifest.alignment);
+      return { scene, rig, manifest, maxDistance, dynamic };
+    },
+  );
 }

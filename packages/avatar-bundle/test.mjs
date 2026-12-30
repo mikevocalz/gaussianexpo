@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 registerHooks({ resolve(specifier,context,next) {
-  return next(specifier === './avatarManifest' ? './avatarManifest.ts' : specifier,context)
+  return next(/^\.\/\w+$/.test(specifier) ? specifier+'.ts' : specifier,context)
 }})
 const {parseAvatarManifest,ingestAvatarBundle} = await import('../../src/avatarBundle.ts')
 const dir=process.env.BUNDLE_FIXTURE
@@ -17,13 +17,13 @@ const manifest = JSON.parse(base)
 const scenes={async load(bytes,options){
   assert.deepEqual(bytes,new Uint8Array(readFileSync('crates/gaussian-io/tests/fixtures/synthetic.ply')).buffer)
   assert.deepEqual(options,{format:'ply',upAxis:'y-up'})
-  return {skippedCount:0,splatCount:100,shDegree:3,async bindToRig(r,a){
-    assert.deepEqual(r,file('rig.gnmpack'))
+  return {skippedCount:0,splatCount:100,shDegree:3,dispose(){},async bindToRig(r,a){
+    assert.deepEqual(r.bytes,file('rig.gnmpack'))
     assert.deepEqual(a,manifest.alignment)
     return 0
   }}
 }}
-const rigs={async load(b){return b}}
+const rigs={async load(bytes){return {bytes,dispose(){}}}}
 const load = s=>ingestAvatarBundle(s,'visionOS27',scenes,rigs)
 test('canonical manifest round trip',()=>assert.deepEqual(parseAvatarManifest(JSON.stringify(parseAvatarManifest(base))),manifest))
 test('no dynamic payload uses original bytes and binding',async()=>{
@@ -51,4 +51,28 @@ test('optional dynamic payloads are verified and retained',async()=>{
   assert.equal((await load(s)).dynamic.basis,basis)
   new Uint8Array(basis)[0]=1
   await assert.rejects(load(s),/checksum/)
+})
+function tracked({sceneFails,rigFails,bindFails,splatCount=100}={}){
+  const disposed=[]
+  const scene={skippedCount:0,splatCount,shDegree:3,
+    async bindToRig(){if(bindFails)throw Error('bind failed');return 0},dispose(){disposed.push('scene')}}
+  const rig={dispose(){disposed.push('rig')}}
+  return {disposed,
+    scenes:{load:async()=>{if(sceneFails)throw Error('scene failed');return scene}},
+    rigs:{load:async()=>{if(rigFails)throw Error('rig failed');return rig}}}
+}
+for(const [name,options,error,expected] of [
+  ['the rig fails to load',{rigFails:true},/rig failed/,['scene']],
+  ['the scene fails to load',{sceneFails:true},/scene failed/,['rig']],
+  ['the decoded cloud is wrong',{splatCount:99},/decoded cloud/,['scene','rig']],
+  ['binding fails',{bindFails:true},/bind failed/,['scene','rig']],
+]) test('disposes what was loaded when '+name,async()=>{
+  const t=tracked(options)
+  await assert.rejects(ingestAvatarBundle(source,'visionOS27',t.scenes,t.rigs),error)
+  assert.deepEqual(t.disposed.sort(),expected.sort())
+})
+test('a successful load disposes nothing',async()=>{
+  const t=tracked()
+  await ingestAvatarBundle(source,'visionOS27',t.scenes,t.rigs)
+  assert.deepEqual(t.disposed,[])
 })

@@ -12,6 +12,8 @@ function Preview() {
     const frame = new Float32Array(68);
     const start = Date.now();
     const id = setInterval(() => {
+      // The session disposes a preview as soon as it stops holding it, before React clears this timer.
+      if (useSession.getState().preview !== preview) return;
       const offset = (Math.floor((Date.now() - start) / 100) % 600) * 68;
       frame.set(preview.track.subarray(offset, offset + 68));
       preview.rig.commitFrame({ expression: frame.buffer });

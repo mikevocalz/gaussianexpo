@@ -29,8 +29,20 @@ const initial = (): Fields => ({
 export const useSession = create<Fields>(() => initial());
 export const set = useSession.setState;
 const get = useSession.getState;
+/** Replaces the store's state, then disposes the preview it held, so no render reads a disposed scene. */
+function replace(next: Partial<Fields>): void;
+function replace(next: Fields, whole: true): void;
+function replace(next: Partial<Fields>, whole?: true) {
+  const old = get().preview;
+  if (whole) set(next as Fields, true);
+  else set(next);
+  if (old && old !== get().preview) {
+    old.scene.dispose();
+    old.rig.dispose();
+  }
+}
 export function exit() {
-  set(initial(), true);
+  replace(initial(), true);
 }
 async function request(path: string, method = 'GET') {
   const { url, token } = get();
@@ -73,9 +85,12 @@ export function build() {
       sha256: async (bytes) => bytesToHex(sha256(new Uint8Array(bytes))),
     });
     const track = new Float32Array(await read('/motion.f32'));
-    if (track.length !== 600 * 68 || !track.every((v) => v >= 0 && v <= 1))
+    if (track.length !== 600 * 68 || !track.every((v) => v >= 0 && v <= 1)) {
+      head.scene.dispose();
+      head.rig.dispose();
       throw Error('Invalid motion track');
-    set({
+    }
+    replace({
       phase: 'preview',
       preview: { ...head, track },
       ready: false,
@@ -88,7 +103,7 @@ export function approve() {
   return perform(async () => {
     await request('/approve', 'POST');
 
-    set({ ...initial(), phase: 'saved' }, true);
+    replace({ ...initial(), phase: 'saved' }, true);
   });
 }
 export function discard() {

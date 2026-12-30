@@ -352,7 +352,7 @@ pub struct GaussianHand {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct GaussianDriverInput {
-    /// Seconds on the speech clock.
+    /// Seconds on the speech clock, from 0 to one week (604800).
     pub time_seconds: f64,
     /// Tracked face weights, one per expression channel, or null.
     pub face_weights: *const f32,

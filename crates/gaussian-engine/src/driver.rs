@@ -21,6 +21,8 @@ pub const XR_HAND_JOINTS: usize = 26;
 const MAX_EYE_YAW: f32 = 0.42;
 /// The largest gaze pitch, in radians, either way.
 const MAX_EYE_PITCH: f32 = 0.32;
+/// The latest `timeSeconds`: one week. Past it, idle motion could no longer step time forward.
+pub const MAX_TIME_SECONDS: f64 = 604_800.0;
 
 /// Why a driver call was refused.
 #[derive(Debug, thiserror::Error)]
@@ -279,6 +281,11 @@ impl Solver {
             if !(fps.is_finite() && fps > 0.0) {
                 return Err(invalid(format!("speechTrack.framesPerSecond must be positive, not {fps}")));
             }
+            if expressions == 0 {
+                return Err(invalid(
+                    "speechTrack needs a rig with expression channels, and this one has no expression channels",
+                ));
+            }
             if speech.frames.is_empty() || speech.frames.len() % expressions != 0 {
                 return Err(invalid(format!(
                     "speechTrack.frames has {} floats, not whole frames of {expressions}",
@@ -345,8 +352,11 @@ impl Solver {
     /// # Errors
     /// [`DriverError::Invalid`] naming the first bad field.
     pub fn check(&self, input: &Input) -> Result<(), DriverError> {
-        if !(input.time.is_finite() && input.time >= 0.0) {
-            return Err(invalid(format!("timeSeconds must be finite and not negative, not {}", input.time)));
+        if !(0.0..=MAX_TIME_SECONDS).contains(&input.time) {
+            return Err(invalid(format!(
+                "timeSeconds must be from 0 to {MAX_TIME_SECONDS}, not {}",
+                input.time
+            )));
         }
         if let Some(face) = &input.face {
             length(&face.weights, self.expressions, "face.weights")?;
@@ -501,10 +511,10 @@ impl Solver {
         let (voiced, onset_in, near_speech) = frame.map_or((false, None, false), |index| {
             let voiced = voiced_at(index);
             let onset = (!voiced)
-                .then(|| (index + 1..=index + window).find(|&i| voiced_at(i)))
+                .then(|| (index.saturating_add(1)..=index.saturating_add(window)).find(|&i| voiced_at(i)))
                 .flatten()
                 .map(|i| i as f64 / fps - input.time);
-            let near = (index.saturating_sub(window)..=index + window).any(voiced_at);
+            let near = (index.saturating_sub(window)..=index.saturating_add(window)).any(voiced_at);
             (voiced, onset, near)
         });
         let conversation = input.conversation.unwrap_or(if near_speech {
@@ -754,6 +764,8 @@ mod tests {
             );
         };
         rejects(input(-1.0), "timeSeconds");
+        rejects(input(1e300), "timeSeconds");
+        rejects(input(MAX_TIME_SECONDS + 1.0), "timeSeconds");
         rejects(input(f64::NAN), "timeSeconds");
         let mut frame = input(0.0);
         frame.face = Some(Face { weights: vec![0.0; 3], tracked: None });
@@ -878,5 +890,40 @@ mod tests {
         assert!(
             !is_finger("left_hand") && !is_finger("left_hand_thumb_1") && !is_finger("left_hand_index_4")
         );
+    }
+
+    #[test]
+    fn the_latest_allowed_time_solves_promptly() {
+        let solver =
+            Solver::new(&head_v4(), Options { idle: Some(idle_on(true)), ..Options::default() }).unwrap();
+        let late = input(MAX_TIME_SECONDS);
+        solver.check(&late).unwrap();
+        let mut idle = solver.idle().unwrap();
+        let first = solver.solve(&input(0.0), Some(&mut idle));
+        let last = solver.solve(&late, Some(&mut idle));
+        assert!(first.expression.iter().chain(&last.expression).all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn a_rig_without_expressions_rejects_speech() {
+        let rig = GnmModel::from_pack(&named_rig_pack([0; 3], 0, &["root"])).unwrap();
+        let speech = SpeechTrack { frames: vec![0.0; 4], frames_per_second: 30.0 };
+        assert!(matches!(
+            Solver::new(&rig, Options { speech: Some(speech), ..Options::default() }),
+            Err(DriverError::Invalid(m)) if m.contains("no expression channels")
+        ));
+    }
+
+    #[test]
+    fn a_huge_speech_rate_saturates_the_frame_index() {
+        let speech = SpeechTrack { frames: vec![0.5; 68], frames_per_second: 1e300 };
+        let solver = Solver::new(
+            &head_v4(),
+            Options { speech: Some(speech), idle: Some(idle_on(true)), ..Options::default() },
+        )
+        .unwrap();
+        let mut idle = solver.idle().unwrap();
+        let solved = solver.solve(&input(MAX_TIME_SECONDS), Some(&mut idle));
+        assert!(solved.expression.iter().all(|v| v.is_finite()));
     }
 }

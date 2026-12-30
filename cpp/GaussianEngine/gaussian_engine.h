@@ -15,6 +15,11 @@
 #define XR_HAND_JOINTS 26
 
 /**
+ * The latest `timeSeconds`: one week. Past it, idle motion could no longer step time forward.
+ */
+#define MAX_TIME_SECONDS 604800.0
+
+/**
  * Changes when the ABI does. Callers compare it with their header.
  */
 #define GAUSSIAN_ABI_VERSION 9
@@ -488,7 +493,7 @@ typedef struct GaussianHand {
  */
 typedef struct GaussianDriverInput {
   /**
-   * Seconds on the speech clock.
+   * Seconds on the speech clock, from 0 to one week (604800).
    */
   double time_seconds;
   /**

@@ -11,7 +11,7 @@ import type { PoseSample } from './PoseSample';
  * @see {@linkcode AvatarDriver.update}
  */
 export interface DriverInput {
-  /** Monotonic seconds on the speech clock. Must increase between calls until {@linkcode AvatarDriver.reset}. */
+  /** Monotonic seconds on the speech clock, from 0 to 604800 (one week). Must not decrease between calls until {@linkcode AvatarDriver.reset}. */
   timeSeconds: number;
   face?: FaceSample;
   gaze?: GazeSample;

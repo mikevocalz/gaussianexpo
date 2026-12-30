@@ -14,6 +14,8 @@ test('reads the code wherever Nitro puts the native message', () => {
   for (const code of ['E_MANIFEST_INVALID', 'E_ASSET_READ', 'E_HASH_MISMATCH', 'E_CLOUD_TOO_LARGE', 'E_PROFILE_UNSUPPORTED']) {
     assert.equal(getGaussianErrorCode(new Error(`Avatar.load(...): [${code}] details`)), code);
   }
+  assert.equal(getGaussianErrorCode(new Error('Avatar.createDriver(...): [E_RIG_OWNED] dispose it first')), 'E_RIG_OWNED');
+  assert.equal(getGaussianErrorCode(new Error('AvatarDriver.update(...): [E_TIME_REWOUND] call reset')), 'E_TIME_REWOUND');
 });
 
 test('returns undefined for anything that is not a known code', () => {

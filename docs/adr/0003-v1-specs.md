@@ -152,8 +152,17 @@ Slice 4 differs from this record in four ways:
 - `Avatar.load` also rejects with `E_FILE_INVALID` (a verified asset that does not decode, disagrees with the manifest or does not bind) and `E_INVALID_ARGUMENT` (a `maxSplatCount` that is not a positive whole number).
 - `Avatar.load` reads only the cloud and the rig. The optional `dynamic`, `refresh` and `faceTracks` entries are checked as manifest fields but not read, because nothing consumes them yet.
 
+Slice 5 differs from this record in four ways:
+
+- `AvatarDriver.update` also throws `E_INVALID_ARGUMENT`, naming the field, for input that does not fit the rig, and `E_RELEASED` after `dispose`. Nothing is stored in either case.
+- Gaze keeps the limits of the JS writer it replaces: yaw ±0.42 rad and pitch ±0.32 rad.
+- Disposing a driver leaves the pose where it was; `reset` returns to neutral. A speech track that has ended contributes zero.
+- The example companion and `persona.ts` load a scene and rig without a bundle, so they keep animating through `rig.commitFrame` and have no driver.
+
+The `head-v4` face channel order is the `XR_ANDROID_face_tracking` order. Studio requires a rig's 68 channel names to equal the `OPENXR` list in `sidecar/studio.py`, and that list matches `CanonicalBlendshape` in `crates/gaussian-xr` name for name. So Android XR face weights pass to `FaceSample.weights` unchanged for `head-v4`; `body-v4` still needs `OpenXrToGnmProjection`.
+
 ## Consequences
 
 - Easier: one loader, one writer, and errors an app can switch on.
 - Harder: the driver needs calibration (`HandBinding`, `ExpressionTarget`) passed in at creation, so the example app must load it from the bundle or ship it.
-- To revisit: OpenXR face channel order for `head-v4` gets checked against the spec in slice 5 (Bessems and Pavlik lens).
+- Checked in slice 5: OpenXR face channel order for `head-v4` (see above).

@@ -123,29 +123,24 @@ binding.setRegionOpacity('left-hand', 1);   // show
 
 ### Drive named facial controls without changing identity
 
-A rig already evaluates geometry from its cached neutral identity mesh. After setting its
-identity and binding your scene, compile an expression controller once for that rig. Supply
-**neutral-relative coefficient deltas calibrated to the exact GNM model used by the rig**.
-A matching coefficient count alone does not establish basis compatibility. Channel names below
-are app-defined, not an official mapping from another tracker or the FlexAvatar++ weights.
+Give the avatar's driver named expression targets once, then blend them by weight on each
+update. Supply **neutral-relative coefficient deltas calibrated to the exact GNM model used by
+the rig**, as float32 buffers of `rig.expressionCount` values. A matching coefficient count
+alone does not establish basis compatibility. The names are app-defined, not an official
+mapping from another tracker or the FlexAvatar++ weights.
 
 ```ts
-import { createExpressionController } from 'gaussianexpo';
-
-const face = createExpressionController(rig, {
-  targets: {
-    jawOpen: calibratedJawDelta,
-    cheekRaise: calibratedCheekDelta,
-    blinkLeft: calibratedBlinkLeftDelta,
-  },
+const driver = avatar.createDriver({
+  expressionTargets: [
+    { name: 'jawOpen', delta: calibratedJawDelta },
+    { name: 'cheekRaise', delta: calibratedCheekDelta },
+    { name: 'blinkLeft', delta: calibratedBlinkLeftDelta },
+  ],
 });
 
-face.apply({ jawOpen: 0.35, blinkLeft: 0.8 });
-face.reset(); // call when tracking stops; leaves supplied identity and pose alone
+driver.update({ timeSeconds, pose: { expressionWeights: new Float32Array([0.35, 0, 0.8]).buffer } });
 ```
 
-Each update is absolute: omitted channels are zero, so values never accumulate between
-frames. Invalid weights and malformed profiles are rejected before reaching the rig. An
-optional neutral expression can be supplied; otherwise the profile uses zero coefficients.
-Use one driver for a rig at a time. This helper does not infer a mapping or fit/retexture
-a capture, and it is not a learned deformation model.
+Weights run from 0 to 1, in `expressionTargets` order, and are added on top of tracking and
+speech. Each update is absolute: omitted weights mean zero, so values never accumulate between
+frames. See [Driving an avatar](spatial-persona.md) for the other inputs.

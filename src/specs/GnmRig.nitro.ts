@@ -35,6 +35,7 @@ export declare class GnmRig extends HybridObject {
    * Commits expression, rotations and translation together, so the renderer never draws half of a
    * frame. Omitted fields keep their last value. Throws without changing anything when a field does
    * not fit the rig.
+   * @throws `E_RIG_OWNED` while an {@linkcode AvatarDriver} owns the rig.
    */
   commitFrame(frame: RigFrame): void;
 }

@@ -1,6 +1,7 @@
 //! Scenes, rigs and views, with the C ABI that Swift, Kotlin and C++ use.
 
 mod avatar;
+pub mod driver;
 pub mod ffi;
 #[expect(
     missing_docs,
@@ -15,6 +16,6 @@ mod testing;
 mod view;
 
 pub use avatar::{Asset, AvatarError, Decoded, Plan, Profile, Target};
-pub use rig::{Frame, Rig};
+pub use rig::{CommitError, Frame, Rig};
 pub use scene::{Bound, RegionError, Scene, SceneSync};
 pub use view::{RenderOutcome, View};

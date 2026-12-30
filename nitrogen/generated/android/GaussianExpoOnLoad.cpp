@@ -12,6 +12,7 @@
 #include <GaussianExpo/private/JCallback_void.hpp>
 #include <GaussianExpo/private/JCallback_void_std__exception_ptr.hpp>
 #include <GaussianExpo/HybridAvatarSpec.hpp>
+#include <GaussianExpo/HybridAvatarDriverSpec.hpp>
 #include <GaussianExpo/HybridGaussianSceneSpec.hpp>
 #include <GaussianExpo/HybridGnmRigSpec.hpp>
 #include <GaussianExpo/HybridRigBindingSpec.hpp>
@@ -24,6 +25,7 @@ namespace margelo::nitro::gaussianexpo {
     margelo::nitro::gaussianexpo::JCallback_void_std__exception_ptr::registerNatives();
 
     HybridClassRegistry::registerHybridClass("gaussianexpo.Avatar", HybridAvatarSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("gaussianexpo.AvatarDriver", HybridAvatarDriverSpec::Class::get());
     HybridClassRegistry::registerHybridClass("gaussianexpo.GaussianScene", HybridGaussianSceneSpec::Class::get());
     HybridClassRegistry::registerHybridClass("gaussianexpo.GnmRig", HybridGnmRigSpec::Class::get());
     HybridClassRegistry::registerHybridClass("gaussianexpo.NativeGaussianView", JHybridNativeGaussianViewSpec::Class::get());

@@ -27,6 +27,13 @@ pub(crate) fn pack(regions: [u8; 3]) -> Vec<u8> {
 /// One triangle with `expressions` channels that each move vertex 0 by +1 m in x, and `joints`
 /// joints that all hang from the first.
 pub(crate) fn rig_pack(regions: [u8; 3], expressions: usize, joints: usize) -> Vec<u8> {
+    let names: Vec<String> = (0..joints).map(|i| format!("joint{i}")).collect();
+    named_rig_pack(regions, expressions, &names.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+/// Like [`rig_pack`], with the given joint names.
+pub(crate) fn named_rig_pack(regions: [u8; 3], expressions: usize, names: &[&str]) -> Vec<u8> {
+    let joints = names.len();
     let mut out = b"GNMP".to_vec();
     push(&mut out, &[1u32]);
     push_array(&mut out, &[[0.0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
@@ -40,7 +47,6 @@ pub(crate) fn rig_pack(regions: [u8; 3], expressions: usize, joints: usize) -> V
         push_array(&mut out, &[0u16]);
         push_array(&mut out, &[[1i16, 0, 0]]);
     }
-    let names: Vec<String> = (0..joints).map(|i| format!("joint{i}")).collect();
     push_array(&mut out, names.join("\n").as_bytes());
     push_array(&mut out, &vec![0u32; joints]);
     push_array(&mut out, &vec![[0.0f32; 3]; joints]);

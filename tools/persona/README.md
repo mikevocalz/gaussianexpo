@@ -43,10 +43,9 @@ To verify the presentation without a capture or model weights, run `python -m un
 
 ### Eye motion and glasses
 
-`createBodyV4GazeWriter(rig.jointNames)` writes independent left/right yaw and pitch
-into the two eye joints of an existing rotation buffer. It leaves head, jaw and body
-rotations untouched; send the full buffer through the existing persona driver once
-per frame. The companion plays a small two-eye gaze curve; its existing Blink
+An `AvatarDriver` takes independent left/right yaw and pitch through `DriverInput.gaze`
+and writes them into the two eye joints, leaving head, jaw and body rotations to the
+pose. The companion plays a small two-eye gaze curve through `rig.commitFrame`; its existing Blink
 expression drives the lids, not the eyeball material. This is GNM Body v4
 calibration, not live eye tracking. Iris color is procedural, not inferred.
 

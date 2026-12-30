@@ -11,6 +11,8 @@
 #include <GaussianExpo/HybridGaussianSceneSpec.hpp>
 #include <GaussianExpo/HybridGnmRigSpec.hpp>
 #include <GaussianExpo/HybridRigBindingSpec.hpp>
+#include <GaussianExpo/HybridAvatarDriverSpec.hpp>
+#include <GaussianExpo/AvatarDriverOptions.hpp>
 #include <NitroModules/Promise.hpp>
 #include <GaussianExpo/BundleSource.hpp>
 #include <GaussianExpo/LoadAvatarOptions.hpp>
@@ -33,6 +35,7 @@ namespace margelo::nitro::gaussianexpo {
       clazz.registerHybridProperty("scene", &HybridAvatarSpec::getScene);
       clazz.registerHybridProperty("rig", &HybridAvatarSpec::getRig);
       clazz.registerHybridProperty("binding", &HybridAvatarSpec::getBinding);
+      clazz.registerHybridMethod("createDriver", &HybridAvatarSpec::createDriver);
       clazz.registerStaticHybridMethod("load", &HybridAvatarSpecBindings::load);
     });
     return hybridClass;

@@ -1,19 +1,8 @@
 #include "HybridGnmRig.hpp"
 #include "EngineError.hpp"
+#include "Floats.hpp"
 
 namespace margelo::nitro::gaussianexpo {
-
-namespace {
-
-const float* floats(const ArrayBuffer& values, size_t& count) {
-  if (values.size() % sizeof(float) != 0) {
-    throw std::invalid_argument("buffer does not hold 32-bit floats");
-  }
-  count = values.size() / sizeof(float);
-  return reinterpret_cast<const float*>(values.data());
-}
-
-} // namespace
 
 HybridGnmRig::HybridGnmRig(uint32_t rig, const GaussianRigInfo& info, size_t fileSize)
     : _rig(rig), _info(info), _fileSize(fileSize) {}

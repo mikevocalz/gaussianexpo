@@ -44,7 +44,7 @@ On rejection apply the host's tracking-loss policy. A neutral frame with a
 full detail vector also supports direct coefficient playback. The existing
 Nitro GnmRig.commitFrame accepts the resulting 383 float32 values as
 `expression`, an exact 1532-byte ArrayBuffer for Body v4. Never pass a raw 68-value frame to a Body v4 rig.
-`expressionTrack` sizes frames from `rig.expressionCount`: 68 floats for a Studio Head v4 rig, 383 for Body v4. Any other rig throws.
+An `AvatarDriver` speech track holds `rig.expressionCount` floats per frame: 68 for a Studio Head v4 rig, 383 for Body v4.
 The projection still has at most 68 independent tracking dimensions. Validate
 the projection against the loaded rig's basis and coefficient ordering.
 A matching length alone cannot establish HEAD/BODY compatibility.
@@ -67,22 +67,24 @@ research or commercial applications. The source was the local libmysofa distribu
 Decode once per context. This is a generic head profile and has no elevation channel.
 
 ```ts
-import { attachHeadphones, expressionTrack } from '@gaussianexpo/avatar-audio'
+import { attachHeadphones } from '@gaussianexpo/avatar-audio'
 import { decodeKemar } from '@gaussianexpo/avatar-audio/kemar'
 
 const ring = attachHeadphones(voice, await decodeKemar(ctx))
 const at = ctx.currentTime + 0.1
-const track = expressionTrack(ctx, rig, frames, 24, at)
+const driver = avatar.createDriver({ speechTrack: { frames, framesPerSecond: 24 } })
 voice.start(at)
 function draw() {
-  if (track.tick()) requestAnimationFrame(draw)
+  const timeSeconds = ctx.currentTime - at
+  if (timeSeconds >= 0) driver.update({ timeSeconds })
+  requestAnimationFrame(draw)
 }
 draw()
 // On pose events call ring.aim(azimuthDegrees, gain).
-// On cancellation call track.stop() and ring.dispose(), then stop the voice.
+// On cancellation call driver.dispose() and ring.dispose(), then stop the voice.
 ```
 
-Frames are immutable, prevalidated contiguous float32 buffers supplied by the
-host in rig order. The audio clock selects a single frame per tick, skipping
-stale frames after a stall. Stop before handing the rig to another driver.
+`frames` is one contiguous float32 buffer in rig order, copied once when the
+driver is created. The engine picks the frame for `timeSeconds`, so frames
+missed during a stall are skipped. After the last frame the face returns to neutral.
 There is no audio-to-viseme inference. Align the recording and track at source.

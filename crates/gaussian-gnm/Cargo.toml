@@ -27,3 +27,7 @@ required-features = ["npz"]
 [[bin]]
 name = "gnm-demo-cloud"
 required-features = ["npz"]
+
+[[bench]]
+name = "budgets"
+harness = false

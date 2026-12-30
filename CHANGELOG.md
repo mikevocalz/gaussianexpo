@@ -4,7 +4,6 @@
 
 ### Added
 - Add [colocated voice and optional ACE speech baking](docs/COLOCATED_SPEECH.md) for OpenXR Head v4.
-
 - Pin Google Head Prediction source and checkpoint revisions, validate local Body v4, fit selected video views alongside photos and read paired Ava256 FLAME/GNM evaluation frames.
 - Added the [experimental portrait sidecar](docs/SIDECAR.md), CPU shape tests, refresh state and an explicit synthetic fixture. Trained weights are external.
 - Added [Avatar Bundle v1](docs/AVATAR_BUNDLE.md), generated TypeScript and serde types, verified ingestion over Nitro, and a synthetic offscreen parity fixture.
@@ -15,6 +14,7 @@
 - Added [local Head v4 fitting and GLB export](docs/HEAD_CAPTURE.md) with skinning and 68 ordered OpenXR targets.
 - Compile local GNM Head captures into v1 splat bundles, bind through Nitro and prepare UV motion inputs. See [Avatar Studio](docs/AVATAR_STUDIO.md).
 - Add [optional TypeGPU head preparation](packages/avatar-gpu/README.md) for constrained splat budgets.
+- Add [guided avatar capture](docs/GUIDED_CAPTURE.md) with a VisionCamera companion, directional voice cues, selective retakes and native review.
 
 ### Documentation
 

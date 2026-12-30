@@ -1,0 +1,26 @@
+{
+  "photos": [
+    ["front","Face forward. Relax your jaw and close your lips.",0],
+    ["left45","Turn halfway left. Keep both eyes visible.",-1],
+    ["right45","Turn halfway right. Keep both eyes visible.",1],
+    ["left","Turn fully left. Show your whole ear and jaw.",-1],
+    ["right","Turn fully right. Include the entire ear and chin.",1],
+    ["back","Show the back of your head. Include your hair and neckline.",0],
+    ["crown","Show the top of your head. Include the hairline and crown.",0],
+    ["smile","Face forward and smile. Show both rows of teeth if comfortable.",0]
+  ],
+  "video": [
+    [0,"Relax and look straight ahead.",0],
+    [5,"Slowly turn left.",-1],
+    [10,"Turn right and return to center.",1],
+    [15,"Tilt up and then down. Return to center.",0],
+    [20,"Blink twice. Close your eyes briefly.",0],
+    [25,"Keep your head still. Look left and right, then up and down.",0],
+    [30,"Raise your eyebrows and squint.",0],
+    [35,"Smile broadly. Show your lower teeth too if comfortable.",0],
+    [40,"Open your mouth and move your jaw side to side.",0],
+    [45,"Extend your tongue. Move it left and right.",0],
+    [50,"Say A, E, I, O, U.",0],
+    [55,"Say a short sentence in your normal voice.",0]
+  ]
+}

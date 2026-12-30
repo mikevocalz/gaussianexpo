@@ -43,8 +43,10 @@
     "build:android": "scripts/build-android.sh",
     "gnm:fetch": "scripts/fetch-gnm.sh",
     "typecheck": "tsc",
-    "test": "cargo test --workspace",
-    "prepack": "npm run build && scripts/check-package.sh"
+    "test": "npm run test:rust && npm run test:js",
+    "prepack": "npm run build && scripts/check-package.sh",
+    "test:rust": "cargo test --workspace",
+    "test:js": "npm run build && node --test tests/*.mjs && npm test --workspaces"
   },
   "peerDependencies": {
     "nitro-core": "1.0.0-nightly.145.g8bde43445887",
@@ -69,5 +71,9 @@
     "dependencies": [
       "react-native-nitro-modules"
     ]
-  }
+  },
+  "workspaces": [
+    "packages/avatar-audio",
+    "packages/avatar-gpu"
+  ]
 }

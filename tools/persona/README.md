@@ -65,7 +65,6 @@ without-glasses comparison on native hardware before calling this qualified.
 
 ```sh
 GNM_BODY_NPZ=/path/to/gnm_body.npz python -m unittest discover -s tools/persona
-node --test tests/gaze.mjs
 ```
 
 ## Mouth geometry and template checks

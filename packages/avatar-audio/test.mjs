@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {attachHeadphones, attachMouth, setListener, attachColocatedVoice} from './index.ts';
+import {attachHeadphones, attachMouth, setListener, attachColocatedVoice, createVoiceRoom} from './index.ts';
 
 function scene() {
   const calls = [];
@@ -115,4 +115,27 @@ test('Viro positions drive only the matching mono source in listener world space
   route.dispose();
   assert.equal(source.dest,null);
   assert.equal(route.update([peer(3,2)]),false);
+});
+
+test('group chat keeps unlocalized and remote members audible at virtual seats', () => {
+  const {source,context} = scene();
+  const other = {...scene().source, context};
+  const room = createVoiceRoom(context,'self',p=>p);
+  assert.throws(()=>room.join('self', source,[0,0,0]));
+  room.join('a',source,[1,1,-1],'headset');
+  room.join('b',other,[-1,1,-1]);
+  assert.throws(()=>room.join('c',other,[2,1,-1]));
+  const peer = {peerId:'headset',localized:true,position:[-3,1,-1],timestampMs:1};
+  room.update([peer]);
+  assert.equal(source.dest.positionX.value,-3);
+  assert.equal(other.dest.positionX.value,-1);
+  room.update([{...peer, localized:false,timestampMs:2}]);
+  assert.equal(source.dest.positionX.value,1);
+  room.update([]);
+  assert.equal(other.dest.positionX.value,-1);
+  room.leave('a');
+  assert.equal(source.dest,null);
+  assert.ok(other.dest);
+  room.dispose();
+  assert.equal(other.dest,null);
 });

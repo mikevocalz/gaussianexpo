@@ -217,3 +217,59 @@ export function attachColocatedVoice(
     },
   };
 }
+
+/** Drive a set of remote media tracks independently of location availability.
+ * Only the authenticated media roster can add an audible participant.
+ */
+export function createVoiceRoom(
+  ctx: BaseAudioContext,
+  localMediaId: string,
+  toWorld: (position: VoicePeer['position']) => XYZ | null,
+) {
+  type Member = {
+    source: AudioNode;
+    peerId?: string;
+    seat: XYZ;
+    route: ReturnType<typeof attachMouth>;
+    last: number;
+  };
+  const members = new Map<string, Member>();
+  let disposed = false;
+  return {
+    join(mediaId: string, source: AudioNode, seat: XYZ, peerId?: string) {
+      if (disposed || !mediaId || mediaId === localMediaId || source.context !== ctx ||
+          members.has(mediaId) || [...members.values()].some(m =>
+            m.source === source || (peerId && m.peerId === peerId))) {
+        throw new Error('Expected a unique remote voice in the shared context');
+      }
+      const route = attachMouth(source, seat);
+      members.set(mediaId, {source, peerId, seat, route, last: -Infinity});
+    },
+    update(peers: readonly VoicePeer[]) {
+      const snapshot = new Map(peers.map(p => [p.peerId, p]));
+      for (const member of members.values()) {
+        const peer = member.peerId ? snapshot.get(member.peerId) : undefined;
+        if (!peer) member.last = -Infinity;
+        let position: XYZ | null = null;
+        if (peer && Number.isFinite(peer.timestampMs)) {
+          if (peer.timestampMs < member.last) continue;
+          member.last = peer.timestampMs;
+          if (peer.localized && peer.position.length === 3 && peer.position.every(Number.isFinite)) {
+            position = toWorld(peer.position);
+          }
+        }
+        member.route.move(...(position?.length === 3 && position.every(Number.isFinite)
+          ? position : member.seat));
+      }
+    },
+    leave(mediaId: string) {
+      members.get(mediaId)?.route.dispose();
+      members.delete(mediaId);
+    },
+    dispose() {
+      disposed = true;
+      for (const member of members.values()) member.route.dispose();
+      members.clear();
+    },
+  };
+}

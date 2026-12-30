@@ -73,3 +73,33 @@ Run python -m unittest sidecar.tests.test_ace, node --test tests/performance.mjs
 and npm test in packages/avatar-audio. The protocol test needs the optional wheel.
 TODO(EXTERNAL) Verify generated performances against voiced captures on the GPU
 host and pan direction, latency and localization recovery on two physical headsets.
+
+## Mixed-device group calls
+
+Use createVoiceRoom instead of attachColocatedVoice for a call that must
+stay audible without localization. The media service (for example Fishjam)
+controls membership, authentication and voice transport. Keep its room ID
+independent of the physical location. Bind a Viro peer only after verifying
+its media identity and shared frame. Never route by display name.
+
+```ts
+const room = createVoiceRoom(context, myMediaId,
+  p => anchor.current ? locationToWorld(anchor.current, p) : null)
+room.join(mediaId, monoSource, avatarSeatWorldMetres, verifiedViroPeerId)
+room.update(peers) // complete snapshot, also on anchor changes
+room.update([]) // tracking lost, everyone stays audible at their avatar seat
+room.leave(mediaId) // track removed, muted or authorization revoked
+room.dispose() // end of call
+```
+
+For peers without a shared location omit the fourth argument. Each listener
+supplies seats in its own world space. Keep calling setListener with its
+headset pose. Replace a source or mapping with leave then join. Do not use a
+missing Viro peer as evidence a media participant has left. A media disconnect
+must tear down its routes, even if Viro still reports poses.
+
+For a shared physical location on supported phones, Vision Pro and Quest,
+use ViroReact 3.6+ vpsLocationFrameSource with the same location ID and
+vps:<locationId> key. Do not mix unrelated platform anchors. Check support
+and paid-plan requirements in https://viro-community.readme.io/docs/co-location.
+The host supplies join credentials, per-peer PCM and Viro pose updates.

@@ -5,5 +5,6 @@
 export interface SpeechTrack {
   /** Frames of {@linkcode GnmRig.expressionCount} float32 coefficients in rig order, back to back. */
   frames: ArrayBuffer;
+  /** Frames per second of {@linkcode SpeechTrack.frames}. Must be positive. */
   framesPerSecond: number;
 }

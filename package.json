@@ -45,7 +45,8 @@
     "typecheck": "tsc",
     "test": "cargo test --workspace",
     "prepack": "npm run build && scripts/check-package.sh",
-    "bench": "GNM_PACK=${GNM_PACK:-example/assets/persona.gnmpack} cargo bench -p gaussian-gnm --bench budgets"
+    "bench": "GNM_PACK=${GNM_PACK:-example/assets/persona.gnmpack} cargo bench -p gaussian-gnm --bench budgets",
+    "check:api": "node scripts/check-api.mjs"
   },
   "peerDependencies": {
     "nitro-core": "1.0.0-nightly.145.g8bde43445887",

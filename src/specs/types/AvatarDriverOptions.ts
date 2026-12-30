@@ -5,6 +5,7 @@ import type { SpeechTrack } from './SpeechTrack';
 
 /** Options for {@linkcode Avatar.createDriver}. Everything is copied once at creation. */
 export interface AvatarDriverOptions {
+  /** Speech motion for untracked expression channels, sampled at {@linkcode DriverInput.timeSeconds}. */
   speechTrack?: SpeechTrack;
   /** Calibration for tracked hands. Required to use {@linkcode DriverInput.hands} on `body-v4`. */
   handBindings?: HandBinding[];

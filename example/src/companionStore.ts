@@ -1,3 +1,4 @@
+import { orDispose, release } from "./orDispose";
 import { RAISED_HANDS } from "./persona";
 import { createBodyV4GazeWriter, createPersonaDriver, GaussianScene, GnmRig } from 'gaussianexpo';
 import { create } from 'zustand';
@@ -54,11 +55,13 @@ async function download(id: string, signal: AbortSignal) {
     }
   }
   const scene = await GaussianScene.load(cloud, { format: 'splat', upAxis: 'y-up' });
-  const rig = await GnmRig.load(await binary('/persona.gnmpack'));
-  if (rig.expressionCount !== 383 || rig.jointNames.length !== 64 || rig.jointNames[5] !== 'head' || scene.skippedCount) {
-    throw new Error('Incompatible capture rig');
-  }
-  if ((await scene.bindToRig(rig)) > 0.005) throw new Error('Misaligned capture');
+  const rig = await orDispose([scene], async () => GnmRig.load(await binary('/persona.gnmpack')));
+  await orDispose([scene, rig], async () => {
+    if (rig.expressionCount !== 383 || rig.jointNames.length !== 64 || rig.jointNames[5] !== 'head' || scene.skippedCount) {
+      throw new Error('Incompatible capture rig');
+    }
+    if ((await scene.bindToRig(rig)) > 0.005) throw new Error('Misaligned capture');
+  });
   scene.setRegionOpacity('left-hand', 0);
   scene.setRegionOpacity('right-hand', 0);
   return { id, scene, rig, steps: info.steps as string[], frames: frames as number[][] };
@@ -82,7 +85,9 @@ export const useCompanion = create<State>(() => initial);
 export function disconnect() {
   generation++;
   active?.abort();
+  const { selected } = useCompanion.getState();
   useCompanion.setState(initial, true);
+  release(selected);
 }
 
 export async function connect(id?: string, remove = false) {
@@ -96,7 +101,13 @@ export async function connect(id?: string, remove = false) {
     if (id && !idPattern.test(id)) throw new Error('Invalid ID');
     if (id && !remove) {
       const selected = await download(id, signal);
-      if (serial === generation) useCompanion.setState({ selected, index: 0, message: '' });
+      if (serial !== generation) {
+        release(selected);
+      } else {
+        const old = useCompanion.getState().selected;
+        useCompanion.setState({ selected, index: 0, message: '' });
+        release(old);
+      }
     } else {
       if (id) await request('/' + id, signal, 'DELETE');
       const { ids } = await (await request('', signal)).json();
@@ -127,6 +138,8 @@ export function play(persona: Loaded, index: number) {
   });
   let handle = 0;
   const draw = (time: number) => {
+    // The store disposes an avatar as soon as it stops holding it, before React cancels this frame.
+    if (useCompanion.getState().selected !== persona) return;
     const t = time / 1000;
     rotations[5*3+2] = Math.sin(t * .8) * .25;
     const yaw = Math.sin(t * 1.7) * .16;

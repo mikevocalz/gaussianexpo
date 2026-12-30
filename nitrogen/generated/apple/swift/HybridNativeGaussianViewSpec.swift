@@ -15,6 +15,7 @@ public protocol HybridNativeGaussianViewSpec_protocol: HybridNativeGaussianViewS
   // Properties
   var sceneId: Double? { get set }
   var camera: Camera? { get set }
+  var background: Color? { get set }
   var onReady: (any Callback<(), Void>)? { get set }
   var onError: (any Callback<(/* error */ any Error), Void>)? { get set }
 

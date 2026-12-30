@@ -258,6 +258,22 @@ mod tests {
     }
 
     #[test]
+    fn up_rolls_the_camera() {
+        let lens = |up| Lens {
+            eye: Vec3::new(0.0, 5.0, 0.0),
+            target: Vec3::ZERO,
+            up,
+            vertical_fov: 1.0,
+            near: 0.1,
+            far: 10.0,
+        };
+        let camera = lens(Vec3::Z).camera([100, 100]).unwrap();
+        let p = camera.projection * camera.view * Vec4::new(0.0, 0.0, 1.0, 1.0);
+        assert!(p.y / p.w > 0.1 && (p.x / p.w).abs() < 1e-5, "{p:?}");
+        assert!(lens(Vec3::Y).camera([100, 100]).is_none(), "up along the view direction");
+    }
+
+    #[test]
     fn a_gpu_failure_recreates_once_and_then_stops_until_the_scene_changes() {
         let mut recovery = Recovery::default();
         assert_eq!(recovery.failed(), Step::Recreate);

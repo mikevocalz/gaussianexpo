@@ -21,11 +21,21 @@ internal class EngineView(surface: Surface) : AutoCloseable {
   fun setCamera(camera: Camera?) = nativeSetCamera(
     handle,
     camera?.run {
-      doubleArrayOf(position.x, position.y, position.z, target.x, target.y, target.z, verticalFov, near, far)
-        .map(Double::toFloat)
-        .toFloatArray()
+      val up = up ?: Vector3(0.0, 1.0, 0.0)
+      doubleArrayOf(
+        position.x, position.y, position.z,
+        target.x, target.y, target.z,
+        up.x, up.y, up.z,
+        verticalFovRadians, nearM, farM,
+      ).map(Double::toFloat).toFloatArray()
     },
   )
+
+  /** Transparent if [color] is null. */
+  fun setBackground(color: Color?) {
+    val (red, green, blue, alpha) = color ?: Color(0.0, 0.0, 0.0, 0.0)
+    nativeSetBackground(handle, red.toFloat(), green.toFloat(), blue.toFloat(), alpha.toFloat())
+  }
 
   /** Draws a frame if anything changed. Returns whether one was presented. */
   fun render(): Boolean = nativeRender(handle) == FRAME_PRESENTED
@@ -47,6 +57,8 @@ internal class EngineView(surface: Surface) : AutoCloseable {
     @JvmStatic external fun nativeSetScene(handle: Long, scene: Int)
 
     @JvmStatic external fun nativeSetCamera(handle: Long, camera: FloatArray?)
+
+    @JvmStatic external fun nativeSetBackground(handle: Long, red: Float, green: Float, blue: Float, alpha: Float)
 
     @JvmStatic external fun nativeRender(handle: Long): Int
   }

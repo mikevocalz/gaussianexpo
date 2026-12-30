@@ -26,6 +26,7 @@
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <NitroModules/JSIConverter+JNIGlobalRef.hpp>
 #include <GaussianExpo/private/JCamera.hpp>
+#include <GaussianExpo/private/JColor.hpp>
 #include <GaussianExpo/private/JCallback_void.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
 #include <GaussianExpo/private/JCallback_void_std__exception_ptr.hpp>
@@ -61,6 +62,7 @@ namespace margelo::nitro::gaussianexpo::views {
   public:
     nitro::ReactProp<jni::global_ref<JOptional<jni::JDouble>>> sceneId;
     nitro::ReactProp<jni::global_ref<JOptional<JCamera>>> camera;
+    nitro::ReactProp<jni::global_ref<JOptional<JColor>>> background;
     nitro::ReactProp<jni::global_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void::JavaPart>>>> onReady;
     nitro::ReactProp<jni::global_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__exception_ptr::JavaPart>>>> onError;
     nitro::ReactProp<std::optional<Callback<void(const std::shared_ptr<HybridObject>& /* ref */)>>> hybridRef;
@@ -69,6 +71,7 @@ namespace margelo::nitro::gaussianexpo::views {
     bool hasSameProps(const HybridNativeGaussianViewProps& other) const noexcept {
       return sceneId.hasSameValue(other.sceneId) &&
              camera.hasSameValue(other.camera) &&
+             background.hasSameValue(other.background) &&
              onReady.hasSameValue(other.onReady) &&
              onError.hasSameValue(other.onError) &&
              hybridRef.hasSameValue(other.hybridRef);
@@ -78,6 +81,7 @@ namespace margelo::nitro::gaussianexpo::views {
     bool hasAnyProvidedProps() const noexcept {
       return sceneId.isProvided() ||
              camera.isProvided() ||
+             background.isProvided() ||
              onReady.isProvided() ||
              onError.isProvided() ||
              hybridRef.isProvided();

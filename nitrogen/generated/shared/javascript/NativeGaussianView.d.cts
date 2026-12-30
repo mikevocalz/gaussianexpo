@@ -8,7 +8,7 @@
 import type { HostComponent, ViewProps } from 'react-native'
 import type { NativeGaussianView } from "../../../../src/specs/NativeGaussianView.nitro.js" with { 'resolution-mode': 'import' }
 
-export type NativeGaussianViewProps = ViewProps & Pick<NativeGaussianView, "sceneId" | "camera" | "onReady" | "onError">
+export type NativeGaussianViewProps = ViewProps & Pick<NativeGaussianView, "sceneId" | "camera" | "background" | "onReady" | "onError">
 
 export type NativeGaussianViewRef = NativeGaussianView
 

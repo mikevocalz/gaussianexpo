@@ -62,20 +62,25 @@ JNIEXPORT void JNICALL Java_com_margelo_nitro_gaussianexpo_EngineView_nativeSetC
     check(env, gaussian_view_set_camera(view(handle), nullptr));
     return;
   }
-  jfloat v[9];
-  env->GetFloatArrayRegion(values, 0, 9, v);
+  jfloat v[12];
+  env->GetFloatArrayRegion(values, 0, 12, v);
   if (env->ExceptionCheck()) {
     return;
   }
   const GaussianCamera camera{
       .eye = {v[0], v[1], v[2]},
       .target = {v[3], v[4], v[5]},
-      .up = {0, 1, 0},
-      .vertical_fov = v[6],
-      .near = v[7],
-      .far = v[8],
+      .up = {v[6], v[7], v[8]},
+      .vertical_fov = v[9],
+      .near = v[10],
+      .far = v[11],
   };
   check(env, gaussian_view_set_camera(view(handle), &camera));
+}
+
+JNIEXPORT void JNICALL Java_com_margelo_nitro_gaussianexpo_EngineView_nativeSetBackground(JNIEnv* env, jclass, jlong handle, jfloat red,
+                                                                                         jfloat green, jfloat blue, jfloat alpha) {
+  check(env, gaussian_view_set_background(view(handle), red, green, blue, alpha));
 }
 
 JNIEXPORT jint JNICALL Java_com_margelo_nitro_gaussianexpo_EngineView_nativeRender(JNIEnv* env, jclass, jlong handle) {

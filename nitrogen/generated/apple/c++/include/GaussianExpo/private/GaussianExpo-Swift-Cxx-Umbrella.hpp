@@ -39,6 +39,7 @@
 #include <NitroModules/JSIConverter+SwiftOptional.hpp>
 #include <GaussianExpo/private/Vector3-Swift.hpp>
 #include <GaussianExpo/private/Camera-Swift.hpp>
+#include <GaussianExpo/private/Color-Swift.hpp>
 #include <NitroModules/Callback.hpp>
 #include <exception>
 #include <NitroModules/Result.hpp>

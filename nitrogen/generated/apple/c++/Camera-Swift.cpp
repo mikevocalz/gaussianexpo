@@ -13,16 +13,17 @@ namespace margelo::nitro {
 
   ::GaussianExpo::Camera JSIConverter<::GaussianExpo::Camera>::fromJSI(jsi::Runtime& runtime, const jsi::Value& value) {
     auto object = value.asObject(runtime);
-    return ::GaussianExpo::Camera::init_cxx(JSIConverter<::GaussianExpo::Vector3>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "position"))), JSIConverter<::GaussianExpo::Vector3>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "target"))), JSIConverter<double>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "verticalFov"))), JSIConverter<double>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "near"))), JSIConverter<double>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "far"))));
+    return ::GaussianExpo::Camera::init_cxx(JSIConverter<::GaussianExpo::Vector3>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "position"))), JSIConverter<::GaussianExpo::Vector3>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "target"))), JSIConverter<swift::Optional<::GaussianExpo::Vector3>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "up"))), JSIConverter<double>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "verticalFovRadians"))), JSIConverter<double>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "nearM"))), JSIConverter<double>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "farM"))));
   }
 
   jsi::Value JSIConverter<::GaussianExpo::Camera>::toJSI(jsi::Runtime& runtime, const ::GaussianExpo::Camera& value) {
     jsi::Object object(runtime);
     object.setProperty(runtime, PropNameIDCache::get(runtime, "position"), JSIConverter<::GaussianExpo::Vector3>::toJSI(runtime, value.getPosition_cxx()));
     object.setProperty(runtime, PropNameIDCache::get(runtime, "target"), JSIConverter<::GaussianExpo::Vector3>::toJSI(runtime, value.getTarget_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "verticalFov"), JSIConverter<double>::toJSI(runtime, value.getVerticalFov_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "near"), JSIConverter<double>::toJSI(runtime, value.getNear_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "far"), JSIConverter<double>::toJSI(runtime, value.getFar_cxx()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "up"), JSIConverter<swift::Optional<::GaussianExpo::Vector3>>::toJSI(runtime, value.getUp_cxx()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "verticalFovRadians"), JSIConverter<double>::toJSI(runtime, value.getVerticalFovRadians_cxx()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "nearM"), JSIConverter<double>::toJSI(runtime, value.getNearM_cxx()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "farM"), JSIConverter<double>::toJSI(runtime, value.getFarM_cxx()));
     return object;
   }
 
@@ -30,7 +31,7 @@ namespace margelo::nitro {
     if (!value.isObject()) return false;
     auto object = value.getObject(runtime);
     if (!isPlainObject(runtime, object)) return false;
-    return JSIConverter<::GaussianExpo::Vector3>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "position"))) && JSIConverter<::GaussianExpo::Vector3>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "target"))) && JSIConverter<double>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "verticalFov"))) && JSIConverter<double>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "near"))) && JSIConverter<double>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "far")));
+    return JSIConverter<::GaussianExpo::Vector3>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "position"))) && JSIConverter<::GaussianExpo::Vector3>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "target"))) && JSIConverter<swift::Optional<::GaussianExpo::Vector3>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "up"))) && JSIConverter<double>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "verticalFovRadians"))) && JSIConverter<double>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "nearM"))) && JSIConverter<double>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "farM")));
   }
 
 } // namespace margelo::nitro

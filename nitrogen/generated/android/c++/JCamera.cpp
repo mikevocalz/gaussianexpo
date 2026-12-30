@@ -7,6 +7,8 @@
 
 #include <GaussianExpo/private/JCamera.hpp>
 #include <GaussianExpo/private/JVector3.hpp>
+#include <NitroModules/JNIConverter+Optional.hpp>
+#include <NitroModules/JSIConverter+JOptional.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <NitroModules/PropNameIDCache.hpp>
@@ -16,16 +18,17 @@ namespace margelo::nitro {
 
   jni::local_ref<margelo::nitro::gaussianexpo::JCamera> JSIConverter<jni::local_ref<margelo::nitro::gaussianexpo::JCamera>>::fromJSI(jsi::Runtime& runtime, const jsi::Value& value) {
     auto object = value.asObject(runtime);
-    return margelo::nitro::gaussianexpo::JCamera::create(JSIConverter<jni::local_ref<margelo::nitro::gaussianexpo::JVector3>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "position"))), JSIConverter<jni::local_ref<margelo::nitro::gaussianexpo::JVector3>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "target"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "verticalFov"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "near"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "far"))));
+    return margelo::nitro::gaussianexpo::JCamera::create(JSIConverter<jni::local_ref<margelo::nitro::gaussianexpo::JVector3>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "position"))), JSIConverter<jni::local_ref<margelo::nitro::gaussianexpo::JVector3>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "target"))), JSIConverter<jni::local_ref<JOptional<margelo::nitro::gaussianexpo::JVector3>>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "up"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "verticalFovRadians"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "nearM"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "farM"))));
   }
 
   jsi::Value JSIConverter<jni::local_ref<margelo::nitro::gaussianexpo::JCamera>>::toJSI(jsi::Runtime& runtime, jni::alias_ref<margelo::nitro::gaussianexpo::JCamera> value) {
     jsi::Object object(runtime);
     object.setProperty(runtime, PropNameIDCache::get(runtime, "position"), JSIConverter<jni::local_ref<margelo::nitro::gaussianexpo::JVector3>>::toJSI(runtime, value->getPosition()));
     object.setProperty(runtime, PropNameIDCache::get(runtime, "target"), JSIConverter<jni::local_ref<margelo::nitro::gaussianexpo::JVector3>>::toJSI(runtime, value->getTarget()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "verticalFov"), JSIConverter<jdouble>::toJSI(runtime, value->getVerticalFov()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "near"), JSIConverter<jdouble>::toJSI(runtime, value->getNear()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "far"), JSIConverter<jdouble>::toJSI(runtime, value->getFar()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "up"), JSIConverter<jni::local_ref<JOptional<margelo::nitro::gaussianexpo::JVector3>>>::toJSI(runtime, value->getUp()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "verticalFovRadians"), JSIConverter<jdouble>::toJSI(runtime, value->getVerticalFovRadians()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "nearM"), JSIConverter<jdouble>::toJSI(runtime, value->getNearM()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "farM"), JSIConverter<jdouble>::toJSI(runtime, value->getFarM()));
     return object;
   }
 
@@ -33,7 +36,7 @@ namespace margelo::nitro {
     if (!value.isObject()) return false;
     auto object = value.getObject(runtime);
     if (!isPlainObject(runtime, object)) return false;
-    return JSIConverter<jni::local_ref<margelo::nitro::gaussianexpo::JVector3>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "position"))) && JSIConverter<jni::local_ref<margelo::nitro::gaussianexpo::JVector3>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "target"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "verticalFov"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "near"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "far")));
+    return JSIConverter<jni::local_ref<margelo::nitro::gaussianexpo::JVector3>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "position"))) && JSIConverter<jni::local_ref<margelo::nitro::gaussianexpo::JVector3>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "target"))) && JSIConverter<jni::local_ref<JOptional<margelo::nitro::gaussianexpo::JVector3>>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "up"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "verticalFovRadians"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "nearM"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "farM")));
   }
 
 } // namespace margelo::nitro

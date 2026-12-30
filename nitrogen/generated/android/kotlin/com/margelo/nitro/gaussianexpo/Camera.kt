@@ -25,30 +25,35 @@ data class Camera(
   val target: Vector3,
   @DoNotStrip
   @Keep
-  val verticalFov: Double,
+  val up: Vector3?,
   @DoNotStrip
   @Keep
-  val near: Double,
+  val verticalFovRadians: Double,
   @DoNotStrip
   @Keep
-  val far: Double
+  val nearM: Double,
+  @DoNotStrip
+  @Keep
+  val farM: Double
 ) {
   override fun equals(other: Any?): Boolean {
     if (this === other) return true
     if (other !is Camera) return false
     return this.position == other.position
       && this.target == other.target
-      && this.verticalFov.toBits() == other.verticalFov.toBits()
-      && this.near.toBits() == other.near.toBits()
-      && this.far.toBits() == other.far.toBits()
+      && (this.up == null && other.up == null || this.up != null && other.up != null && this.up == other.up)
+      && this.verticalFovRadians.toBits() == other.verticalFovRadians.toBits()
+      && this.nearM.toBits() == other.nearM.toBits()
+      && this.farM.toBits() == other.farM.toBits()
   }
 
   override fun hashCode(): Int {
     var result = this.position.hashCode()
     result = 31 * result + this.target.hashCode()
-    result = 31 * result + this.verticalFov.hashCode()
-    result = 31 * result + this.near.hashCode()
-    result = 31 * result + this.far.hashCode()
+    result = 31 * result + (if (this.up != null) this.up.hashCode() else 0)
+    result = 31 * result + this.verticalFovRadians.hashCode()
+    result = 31 * result + this.nearM.hashCode()
+    result = 31 * result + this.farM.hashCode()
     return result
   }
 
@@ -60,8 +65,8 @@ data class Camera(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(position: Vector3, target: Vector3, verticalFov: Double, near: Double, far: Double): Camera {
-      return Camera(position, target, verticalFov, near, far)
+    private fun fromCpp(position: Vector3, target: Vector3, up: Vector3?, verticalFovRadians: Double, nearM: Double, farM: Double): Camera {
+      return Camera(position, target, up, verticalFovRadians, nearM, farM)
     }
   }
 }

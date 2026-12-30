@@ -104,6 +104,12 @@ using namespace margelo::nitro::gaussianexpo::views;
           : !newViewProps.camera.hasSameValue(oldViewProps->camera)) {
       _hybridView->setCamera(newViewProps.camera.get());
     }
+    // background: optional
+    if (oldViewProps == nullptr
+          ? newViewProps.background.isProvided()
+          : !newViewProps.background.hasSameValue(oldViewProps->background)) {
+      _hybridView->setBackground(newViewProps.background.get());
+    }
     // onReady: optional
     if (oldViewProps == nullptr
           ? newViewProps.onReady.isProvided()

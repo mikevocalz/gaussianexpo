@@ -17,6 +17,7 @@
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <GaussianExpo/private/JCamera.hpp>
+#include <GaussianExpo/private/JColor.hpp>
 #include <GaussianExpo/private/JCallback_void.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
 #include <GaussianExpo/private/JCallback_void_std__exception_ptr.hpp>
@@ -72,6 +73,8 @@ namespace margelo::nitro::gaussianexpo {
     void setSceneId(const jni::local_ref<JOptional<jni::JDouble>>& sceneId);
     jni::local_ref<JOptional<JCamera>> getCamera();
     void setCamera(const jni::local_ref<JOptional<JCamera>>& camera);
+    jni::local_ref<JOptional<JColor>> getBackground();
+    void setBackground(const jni::local_ref<JOptional<JColor>>& background);
     jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void::JavaPart>>> getOnReady();
     void setOnReady(const jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void::JavaPart>>>& onReady);
     jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__exception_ptr::JavaPart>>> getOnError();

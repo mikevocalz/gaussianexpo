@@ -75,6 +75,12 @@ void JHybridNativeGaussianViewStateUpdater::updateViewProps(jni::alias_ref<jni::
       __setter(javaView, JHybridNativeGaussianViewSpec::CxxPart::getClass(), newProps->camera.get().get());
     }
     if (oldProps == nullptr
+          ? newProps->background.isProvided()
+          : !newProps->background.hasSameValue(oldProps->background)) {
+      static const auto __setter = JHybridNativeGaussianViewSpec::CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<margelo::nitro::gaussianexpo::JColor>>)>("setBackground");
+      __setter(javaView, JHybridNativeGaussianViewSpec::CxxPart::getClass(), newProps->background.get().get());
+    }
+    if (oldProps == nullptr
           ? newProps->onReady.isProvided()
           : !newProps->onReady.hasSameValue(oldProps->onReady)) {
       static const auto __setter = JHybridNativeGaussianViewSpec::CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void::JavaPart>>>)>("setOnReady");

@@ -60,6 +60,8 @@ namespace margelo::nitro::gaussianexpo {
     void setSceneId(const swift::Optional<double>& sceneId);
     swift::Optional<::GaussianExpo::Camera> getCamera();
     void setCamera(const swift::Optional<::GaussianExpo::Camera>& camera);
+    swift::Optional<::GaussianExpo::Color> getBackground();
+    void setBackground(const swift::Optional<::GaussianExpo::Color>& background);
     swift::Optional<Callback<void()>> getOnReady();
     void setOnReady(const swift::Optional<Callback<void()>>& onReady);
     swift::Optional<Callback<void(const std::exception_ptr&)>> getOnError();

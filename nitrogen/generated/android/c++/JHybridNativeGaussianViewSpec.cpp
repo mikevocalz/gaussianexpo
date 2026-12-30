@@ -11,6 +11,7 @@
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <GaussianExpo/private/JCamera.hpp>
+#include <GaussianExpo/private/JColor.hpp>
 #include <GaussianExpo/private/JCallback_void.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
 #include <GaussianExpo/private/JCallback_void_std__exception_ptr.hpp>
@@ -28,6 +29,7 @@ namespace margelo::nitro::gaussianexpo {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerHybridProperty("sceneId", &JHybridNativeGaussianViewSpec::getSceneId, &JHybridNativeGaussianViewSpec::setSceneId);
       clazz.registerHybridProperty("camera", &JHybridNativeGaussianViewSpec::getCamera, &JHybridNativeGaussianViewSpec::setCamera);
+      clazz.registerHybridProperty("background", &JHybridNativeGaussianViewSpec::getBackground, &JHybridNativeGaussianViewSpec::setBackground);
       clazz.registerHybridProperty("onReady", &JHybridNativeGaussianViewSpec::getOnReady, &JHybridNativeGaussianViewSpec::setOnReady);
       clazz.registerHybridProperty("onError", &JHybridNativeGaussianViewSpec::getOnError, &JHybridNativeGaussianViewSpec::setOnError);
     });
@@ -85,6 +87,15 @@ namespace margelo::nitro::gaussianexpo {
   void JHybridNativeGaussianViewSpec::setCamera(const jni::local_ref<JOptional<JCamera>>& camera) {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCamera>> /* camera */)>("setCamera");
     __method(_javaPart, CxxPart::getClass(), camera);
+  }
+  jni::local_ref<JOptional<JColor>> JHybridNativeGaussianViewSpec::getBackground() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JColor>>()>("getBackground");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridNativeGaussianViewSpec::setBackground(const jni::local_ref<JOptional<JColor>>& background) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JColor>> /* background */)>("setBackground");
+    __method(_javaPart, CxxPart::getClass(), background);
   }
   jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void::JavaPart>>> JHybridNativeGaussianViewSpec::getOnReady() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void::JavaPart>>>()>("getOnReady");

@@ -12,21 +12,23 @@ internal import CxxStdlib
 public struct Camera: Equatable, Hashable, Sendable {
   public let position: Vector3
   public let target: Vector3
-  public let verticalFov: Double
-  public let near: Double
-  public let far: Double
+  public let up: Vector3?
+  public let verticalFovRadians: Double
+  public let nearM: Double
+  public let farM: Double
 
-  public init(position: Vector3, target: Vector3, verticalFov: Double, near: Double, far: Double) {
+  public init(position: Vector3, target: Vector3, up: Vector3?, verticalFovRadians: Double, nearM: Double, farM: Double) {
     self.position = position
     self.target = target
-    self.verticalFov = verticalFov
-    self.near = near
-    self.far = far
+    self.up = up
+    self.verticalFovRadians = verticalFovRadians
+    self.nearM = nearM
+    self.farM = farM
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ position: Vector3, _ target: Vector3, _ verticalFov: Double, _ near: Double, _ far: Double) -> Self {
-    return Self(position: position, target: target, verticalFov: verticalFov, near: near, far: far)
+  public static func init_cxx(_ position: Vector3, _ target: Vector3, _ up: Vector3?, _ verticalFovRadians: Double, _ nearM: Double, _ farM: Double) -> Self {
+    return Self(position: position, target: target, up: up, verticalFovRadians: verticalFovRadians, nearM: nearM, farM: farM)
   }
 
   @_spi(NitroCxx)
@@ -40,17 +42,22 @@ public struct Camera: Equatable, Hashable, Sendable {
   }
 
   @_spi(NitroCxx)
-  public borrowing func getVerticalFov_cxx() -> Double {
-    return self.verticalFov
+  public borrowing func getUp_cxx() -> Vector3? {
+    return self.up
   }
 
   @_spi(NitroCxx)
-  public borrowing func getNear_cxx() -> Double {
-    return self.near
+  public borrowing func getVerticalFovRadians_cxx() -> Double {
+    return self.verticalFovRadians
   }
 
   @_spi(NitroCxx)
-  public borrowing func getFar_cxx() -> Double {
-    return self.far
+  public borrowing func getNearM_cxx() -> Double {
+    return self.nearM
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getFarM_cxx() -> Double {
+    return self.farM
   }
 }

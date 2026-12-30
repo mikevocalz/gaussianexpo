@@ -1,5 +1,6 @@
 import { Android, Apple, type HybridView } from 'react-native-nitro-modules';
 import type { Camera } from './types/Camera';
+import type { Color } from './types/Color';
 
 export * from '#nitro/NativeGaussianView';
 
@@ -19,6 +20,8 @@ export * from '#nitro/NativeGaussianView';
 export declare class NativeGaussianView extends HybridView {
   sceneId?: number;
   camera?: Camera;
+  /** @default transparent */
+  background?: Color;
   onReady?: () => void;
   onError?: (error: Error) => void;
 }

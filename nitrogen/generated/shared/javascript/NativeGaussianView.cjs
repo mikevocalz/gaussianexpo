@@ -23,6 +23,7 @@ module.exports = {
       hybridComponent = getHostComponent("gaussianexpo.NativeGaussianView", {
         "sceneId": NitroViewProp,
         "camera": NitroViewProp,
+        "background": NitroViewProp,
         "onReady": NitroViewProp,
         "onError": NitroViewProp,
         "hybridRef": NitroViewProp,

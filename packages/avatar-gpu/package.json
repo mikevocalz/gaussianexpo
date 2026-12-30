@@ -1,17 +1,46 @@
 {
   "name": "@gaussianexpo/avatar-gpu",
-  "private": true,
-  "type": "module",
   "version": "0.1.0",
-  "main": "index.ts",
+  "description": "Prepare smaller GaussianExpo heads with TypeGPU at load time.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mikevocalz/gaussianexpo.git"
+  },
+  "author": "Mike Allen (https://github.com/mikevocalz)",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./native": {
+      "types": "./lib/native.d.ts",
+      "default": "./lib/native.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "index.ts",
+    "native.ts"
+  ],
   "scripts": {
-    "test": "tsc --strict --noEmit --skipLibCheck --module esnext --moduleResolution bundler --target es2022 --types @webgpu/types index.ts native.ts && node --test test.mjs"
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json --noEmit && node --test test.mjs",
+    "prepack": "npm run build"
   },
   "peerDependencies": {
+    "gaussianexpo": "0.1.0",
     "react-native-webgpu": "1.0.0"
   },
   "peerDependenciesMeta": {
     "react-native-webgpu": {
+      "optional": true
+    },
+    "gaussianexpo": {
       "optional": true
     }
   },
@@ -21,7 +50,6 @@
   "devDependencies": {
     "@webgpu/types": "0.1.74",
     "react-native-webgpu": "1.0.0",
-    "typescript": "5.9.3",
     "webgpu": "0.6.2"
   }
 }

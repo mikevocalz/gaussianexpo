@@ -65,25 +65,20 @@ jobs:
       - name: Check that the generated bindings are up to date
         run: npm run specs && git add --all && git diff --cached --exit-code
       - run: npm run typecheck
-      - run: node --test tests/errors.mjs
-      - name: Check offline eye rendering and texture masks
+      - name: Run the package and workspace JavaScript tests
+        run: |
+          sudo apt-get update && sudo apt-get install --yes mesa-vulkan-drivers
+          REQUIRE_GPU=1 npm run test:js
+      - name: Check the persona tools
         run: |
           python3 -m venv "$RUNNER_TEMP/persona-venv"
           "$RUNNER_TEMP/persona-venv/bin/python" -m pip install numpy==2.3.5 scipy==1.17.0 Pillow==13.0.0
           "$RUNNER_TEMP/persona-venv/bin/python" -m unittest discover -s tools/persona
       - name: Check Pixel Launcher recovery boundaries
         run: bash scripts/test-android-launcher.sh
-      - run: npm run build
+      - run: npm run build --workspaces
       - name: Check that every export has JSDoc and an API reference entry
         run: npm run check:api
-      - run: npm ci --ignore-scripts && npm test
-        working-directory: packages/avatar-audio
-      - name: Verify TypeGPU avatar preparation
-        working-directory: packages/avatar-gpu
-        run: |
-          sudo apt-get update && sudo apt-get install --yes mesa-vulkan-drivers
-          npm ci --ignore-scripts
-          REQUIRE_GPU=1 npm test
       - run: npm ci && npm run typecheck && npm test
         working-directory: example
 
@@ -121,7 +116,8 @@ jobs:
       - run: npm run build:android
         env:
           ANDROID_ABIS: x86_64 arm64-v8a
-      - run: npm ci && npm run build
+      # Root only: the native apps need none of the workspace packages.
+      - run: npm ci --workspaces=false && npm run build
       - run: npm ci && npx expo prebuild --platform android --no-install
         working-directory: example
       - run: ./gradlew assembleRelease --console=plain -PreactNativeArchitectures=x86_64,arm64-v8a
@@ -165,7 +161,8 @@ jobs:
           key: gnm-body-v4_0
       - run: npm run gnm:fetch
       - run: npm run build:apple
-      - run: npm ci && npm run build
+      # Root only: the native apps need none of the workspace packages.
+      - run: npm ci --workspaces=false && npm run build
       - run: npm ci && npm run ios:setup
         working-directory: example
       - name: Build the app for the simulator

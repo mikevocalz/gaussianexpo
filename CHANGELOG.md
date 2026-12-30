@@ -15,6 +15,7 @@
 - Compile local GNM Head captures into v1 splat bundles, bind through Nitro and prepare UV motion inputs. See [Avatar Studio](docs/AVATAR_STUDIO.md).
 - Add [optional TypeGPU head preparation](packages/avatar-gpu/README.md) for constrained splat budgets.
 - Add [guided avatar capture](docs/GUIDED_CAPTURE.md) with a VisionCamera companion, directional voice cues, selective retakes and native review.
+- Add an optional [cloud reconstruction worker](docs/CLOUD_RECONSTRUCTION.md) with approved-only bundle delivery for spatial clients.
 
 ### Documentation
 

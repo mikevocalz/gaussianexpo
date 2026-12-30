@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import signal
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,27 @@ def speech(index):
     ], timeout=10)
 
 
+def cloud_fit(root, options):
+    # One Linux process group per isolated session, including GPU subprocesses.
+    command = [str(options.worker.resolve()), str(root.resolve()), str(options.models.resolve()),
+               sys.executable, str(Path(__file__).resolve().parent)]
+    env = {k: v for k, v in os.environ.items() if k not in ("STUDIO_TOKEN", "AVATAR_READ_TOKEN")}
+    with subprocess.Popen(command, start_new_session=True, env=env,
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as proc:
+        try:
+            response, _ = proc.communicate(timeout=1800)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait()
+            shutil.rmtree(root/"worker", ignore_errors=True)
+            raise
+        if proc.returncode or json.loads(response) != {"stage": "review"}:
+            raise RuntimeError("Worker rejected capture")
+
+
 class Job:
     def __init__(self, root, options):
         self.root = root
@@ -40,6 +62,10 @@ class Job:
                 self.state = {"stage": "retake", "failures": failures}
                 return
             self.state = {"stage": "fitting"}
+            if getattr(self.options, "worker", None):
+                cloud_fit(self.root, self.options)
+                self.state = {"stage": "review"}
+                return
             # Back, crown, expression and extreme profiles are review references.
             # Feeding those into a frontal face detector can corrupt the identity fit.
             subprocess.run([
@@ -72,10 +98,25 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def handle_request(self):
-        if not secrets.compare_digest(self.headers.get("Authorization", "").encode(),
-                                      self.server.auth):
-            return self.reply({"error": "Pairing failed"}, 401)
+        auth = self.headers.get("Authorization", "").encode()
         job = self.server.job
+        reader = getattr(self.server, "reader", None)
+        if reader and secrets.compare_digest(auth, reader):
+            if (self.command != "GET" or job.state["stage"] != "saved"
+                    or self.path not in ("/manifest.json", "/rig.gnmpack", "/splats.ply")):
+                return self.reply({"error": "Unavailable"}, 404)
+            path = job.options.output/"bundle"/self.path[1:]
+            with path.open("rb") as asset:
+                self.send_response(200)
+                self.send_header("Cache-Control", "private, no-store")
+                self.send_header("Content-Type", "application/json" if path.suffix == ".json"
+                                 else "application/octet-stream")
+                self.send_header("Content-Length", str(os.fstat(asset.fileno()).st_size))
+                self.end_headers()
+                shutil.copyfileobj(asset, self.wfile, length=256*1024)
+            return
+        if not self.server.auth or not secrets.compare_digest(auth, self.server.auth):
+            return self.reply({"error": "Pairing failed"}, 401)
         root, stage = job.root, job.state["stage"]
         if self.command == "GET":
             if self.path == "/status":
@@ -88,6 +129,8 @@ class Handler(BaseHTTPRequestHandler):
             if stage == "review" and self.path in ("/rig.gnmpack", "/splats.ply", "/manifest.json", "/motion.f32"):
                 folder = root if self.path == "/motion.f32" else root/"result"/"bundle"
                 return self.reply((folder/self.path[1:]).read_bytes(), mime="application/octet-stream")
+        if stage == "saved":
+            return self.reply({"error": "Session complete"}, 409)
         if stage in ("checking", "fitting"):
             return self.reply({"error": "Job running"}, 409)
         if self.command == "DELETE" and self.path == "/session":
@@ -138,15 +181,32 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    for name in ["task","models","output"]:
-        p.add_argument("--"+name, type=Path, required=True)
+    p.add_argument("--worker", type=Path)
+    p.add_argument("--serve-approved", action="store_true")
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--task", type=Path)
+    p.add_argument("--models", type=Path)
     p.add_argument("--budget",type=int,default=150000,choices=[150000])
     args = p.parse_args()
     token = os.environ.get("STUDIO_TOKEN","")
-    if len(token)<32 or args.output.exists() or not args.task.is_file() or not args.models.is_dir():
-        p.error("Provide a long private token, local models and a fresh destination.")
+    reader = os.environ.get("AVATAR_READ_TOKEN", "")
+    if reader and (len(reader)<32 or reader == token):
+        p.error("Use a separate long avatar read token.")
+    if args.serve_approved:
+        if not reader or not (args.output/"bundle"/"manifest.json").is_file():
+            p.error("Provide the approved directory and a read token.")
+    else:
+        if args.worker and (os.name != "posix" or not args.worker.is_file()
+                            or not os.access(args.worker, os.X_OK)):
+            p.error("Provide an executable cloud worker on a POSIX host.")
+        if (len(token)<32 or args.output.exists() or not args.task or not args.task.is_file()
+                or not args.models or not args.models.is_dir()):
+            p.error("Provide a long private token, local models and a fresh destination.")
     os.umask(0o077)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as root, HTTPServer(("127.0.0.1",8765), Handler) as server:
         server.job = Job(Path(root),args)
-        server.auth = ("Bearer "+token).encode()
+        server.reader = ("Bearer "+reader).encode() if reader else None
+        server.auth = None if args.serve_approved else ("Bearer "+token).encode()
+        if args.serve_approved:
+            server.job.state = {"stage": "saved"}
         server.serve_forever()

@@ -14,7 +14,7 @@ export type {
 export type { Camera } from './specs/NativeGaussianView.nitro';
 export { createBodyV4GazeWriter, type EyeDirection } from './gaze';
 export { GnmRig } from './specs/GnmRig.nitro';
-export { createPersonaDriver, type ExpressionTimeline } from './performance';
+export { createHeadSpeechPlayer, createPersonaDriver, type ExpressionTimeline } from './performance';
 export {
   createExpressionController,
   type ExpressionController,

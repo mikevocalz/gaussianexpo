@@ -39,3 +39,47 @@ export function createPersonaDriver(
     },
   };
 }
+
+/** Load a 30 Hz little-endian Head v4 performance once. Drive with the audio clock.
+ * Head pose and gaze stay with the tracker. Reset on interruption or tracking takeover.
+ */
+export function createHeadSpeechPlayer(
+  rig: Pick<GnmRig, 'identityCount' | 'expressionCount' | 'setExpression'>,
+  track: ArrayBuffer,
+) {
+  const stride = 68 * 4;
+  if (rig.identityCount !== 0 || rig.expressionCount !== 68 ||
+      !track.byteLength || track.byteLength % stride) {
+    throw new RangeError('Expected a baked OpenXR Head and complete 68-channel frames');
+  }
+  const frames = track.byteLength / stride;
+  const view = new DataView(track);
+  const buffers = Array.from({ length: frames }, (_, i) => {
+    const row = new Float32Array(68);
+    for (let j = 0; j < 68; j++) {
+      const value = view.getFloat32(i * stride + j * 4, true);
+      if (!Number.isFinite(value) || value < 0 || value > 1) {
+        throw new RangeError('Invalid expression weight');
+      }
+      row[j] = value;
+    }
+    return row.buffer;
+  });
+  const neutral = new ArrayBuffer(stride);
+  let last = -1;
+  return {
+    frames,
+    frame(seconds: number) {
+      if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('Invalid audio time');
+      const index = Math.min(frames, Math.floor(seconds * 30 + 1e-9));
+      if (index === last) return false;
+      rig.setExpression(buffers[index] ?? neutral);
+      last = index;
+      return true;
+    },
+    reset() {
+      rig.setExpression(neutral);
+      last = -1;
+    },
+  };
+}

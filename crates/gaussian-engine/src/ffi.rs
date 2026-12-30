@@ -665,11 +665,13 @@ pub unsafe extern "C" fn gaussian_export_write(
         let export = &mut unsafe { handle.as_mut() }.ok_or("export is null")?.0;
         // SAFETY: guaranteed by the caller.
         let placement = unsafe { placement.as_ref() }.copied().unwrap_or_default();
-        if out.is_null() {
-            return Err(invalid("out is null"));
+        if out.is_null() || !out.is_aligned() {
+            return Err(invalid("out is null or misaligned"));
         }
-        // SAFETY: guaranteed by the caller.
-        let out = unsafe { std::slice::from_raw_parts_mut(out, capacity) };
+        // Only the splats the scene has are touched, whatever the capacity.
+        let length = capacity.min(export.splat_count());
+        // SAFETY: guaranteed by the caller, and `length` is at most `capacity`.
+        let out = unsafe { std::slice::from_raw_parts_mut(out, length) };
         let written = export.write(&placement, out).map_err(invalid)?;
         // SAFETY: guaranteed by the caller.
         unsafe { out_written.write(written) };

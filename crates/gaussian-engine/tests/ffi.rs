@@ -185,6 +185,17 @@ fn an_export_writes_world_splats_and_keeps_its_scene_alive() {
         gaussian_export_write(ptr::null_mut(), ptr::null(), out.as_mut_ptr(), out.len(), &raw mut written)
     };
     assert_eq!(status, GaussianStatus::InvalidArgument);
+    let mut bytes = vec![0u8; (count as usize + 1) * size_of::<WorldSplat>()];
+    #[expect(clippy::cast_ptr_alignment, reason = "the library must refuse a misaligned buffer")]
+    let misaligned = bytes.as_mut_ptr().wrapping_add(1).cast::<WorldSplat>();
+    // SAFETY: the export is live; a misaligned buffer is refused before it is touched.
+    let status =
+        unsafe { gaussian_export_write(export, ptr::null(), misaligned, count as usize, &raw mut written) };
+    assert_eq!(
+        (status, last_error().as_str()),
+        (GaussianStatus::InvalidArgument, "[E_INVALID_ARGUMENT] out is null or misaligned")
+    );
+    assert!(bytes.iter().all(|byte| *byte == 0));
     // SAFETY: the export is live, and given up here.
     unsafe { gaussian_export_destroy(export) };
 

@@ -9,6 +9,7 @@ import type { XrHandJoint } from './XrHandJoint';
 export interface HandBinding {
   /** Rig joint name, from {@linkcode GnmRig.jointNames}. */
   joint: string;
+  /** Which tracked hand drives the joint. */
   side: HandSide;
   /** Tracked joint that drives {@linkcode HandBinding.joint}. */
   source: XrHandJoint;

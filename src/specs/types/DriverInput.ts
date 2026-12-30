@@ -13,9 +13,13 @@ import type { PoseSample } from './PoseSample';
 export interface DriverInput {
   /** Monotonic seconds on the speech clock, from 0 to 604800 (one week). Must not decrease between calls until {@linkcode AvatarDriver.reset}. */
   timeSeconds: number;
+  /** Tracked face weights. Tracked channels win over speech and idle motion. */
   face?: FaceSample;
+  /** Tracked eyes. A tracked eye wins over the pose and idle motion. */
   gaze?: GazeSample;
+  /** Tracked hands. A tracked hand drives the joints bound by {@linkcode AvatarDriverOptions.handBindings}. */
   hands?: HandsSample;
+  /** The app's pose for every joint nothing tracks, and weights for the expression targets. */
   pose?: PoseSample;
   /**
    * Shapes idle motion. Ignored unless {@linkcode AvatarDriverOptions.idle} is set.

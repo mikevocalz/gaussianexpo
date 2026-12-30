@@ -4,6 +4,7 @@
 
 ### Added
 - `npm run bench` times the per-frame work of a bound persona at the bundle policy's caps of 150k, 300k and 400k splats: rig evaluation, splat binding, placement on the posed mesh and depth sorting. It uses the real GNM pack and needs no benchmark dependency.
+- The [API reference](docs/api-reference.md) covers every export, including `Avatar`, `AvatarDriver` and their option and input types. `npm run check:api` fails when an export or any of its members lacks JSDoc, or an export has no reference entry, and CI runs it. The generated `AvatarManifest` types carry JSDoc; the schema and serde output are unchanged.
 - Add [colocated voice and optional ACE speech baking](docs/COLOCATED_SPEECH.md) for OpenXR Head v4.
 - Pin Google Head Prediction source and checkpoint revisions, validate local Body v4, fit selected video views alongside photos and read paired Ava256 FLAME/GNM evaluation frames.
 - Added the [experimental portrait sidecar](docs/SIDECAR.md), CPU shape tests, refresh state and an explicit synthetic fixture. Trained weights are external.

@@ -6,7 +6,10 @@ import type { Vector3 } from './Vector3';
  * @see {@linkcode GaussianScene.bindToRig}
  */
 export interface Alignment {
+  /** Uniform scale. Must be positive. */
   scale: number;
+  /** Rotation after scaling. */
   rotation: Quaternion;
+  /** Translation in metres, applied last. */
   translation: Vector3;
 }

@@ -17,6 +17,11 @@
 - Add [guided avatar capture](docs/GUIDED_CAPTURE.md) with a VisionCamera companion, directional voice cues, selective retakes and native review.
 - Add an optional [cloud reconstruction worker](docs/CLOUD_RECONSTRUCTION.md) with approved-only bundle delivery for spatial clients.
 
-### Documentation
+### Changed
+
+- **Breaking:** `GnmRig.setExpression`, `setRotations` and `setTranslation` are replaced by `GnmRig.commitFrame({ expression?, rotations?, translation? })`. It stores every field under one lock, so a rendered frame can no longer pair a new expression with an old pose. Omitted fields keep their last value. The C ABI swaps `gaussian_rig_set_expression`, `gaussian_rig_set_rotations` and `gaussian_rig_set_translation` for `gaussian_rig_commit_frame`, and `GAUSSIAN_ABI_VERSION` is now 3.
+- Spec types (`Vector3`, `Quaternion`, `Alignment`, `LoadOptions`, `SplatFormat`, `UpAxis`, `PersonaRegion`, `Camera`) moved to one file each under `src/specs/types/`. They are still exported from the package root.
+
+
 
 - Audited the native GaussianExpo runtime and mapped the proposed single-portrait Avatar Bundle pipeline, optional MobileUNet driving, rig fallback and verification requirements in [the Phase 0 architecture report](docs/ARCHITECTURE.md). Runtime behavior and dependencies are unchanged.

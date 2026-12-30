@@ -1,6 +1,7 @@
 import type { ViewProps } from 'react-native';
 import type { GaussianScene } from './specs/GaussianScene.nitro';
-import { NativeGaussianViewComponent, type Camera } from './specs/NativeGaussianView.nitro';
+import { NativeGaussianViewComponent } from './specs/NativeGaussianView.nitro';
+import type { Camera } from './specs/types/Camera';
 
 export interface GaussianViewProps extends Pick<ViewProps, 'style' | 'testID'> {
   /** The scene to draw. The view is transparent without one. */

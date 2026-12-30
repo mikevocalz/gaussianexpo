@@ -5,13 +5,12 @@ namespace margelo::nitro::gaussianexpo {
 
 namespace {
 
-using SetFloats = GaussianStatus (*)(uint32_t, const float*, size_t);
-
-void setFloats(SetFloats set, uint32_t rig, const ArrayBuffer& values) {
+const float* floats(const ArrayBuffer& values, size_t& count) {
   if (values.size() % sizeof(float) != 0) {
     throw std::invalid_argument("buffer does not hold 32-bit floats");
   }
-  check(set(rig, reinterpret_cast<const float*>(values.data()), values.size() / sizeof(float)));
+  count = values.size() / sizeof(float);
+  return reinterpret_cast<const float*>(values.data());
 }
 
 } // namespace
@@ -53,19 +52,27 @@ std::vector<std::string> HybridGnmRig::getJointNames() {
 }
 
 void HybridGnmRig::setIdentity(const ArrayBuffer& coefficients) {
-  setFloats(gaussian_rig_set_identity, _rig, coefficients);
+  size_t count = 0;
+  const float* data = floats(coefficients, count);
+  check(gaussian_rig_set_identity(_rig, data, count));
 }
 
-void HybridGnmRig::setExpression(const ArrayBuffer& coefficients) {
-  setFloats(gaussian_rig_set_expression, _rig, coefficients);
-}
-
-void HybridGnmRig::setRotations(const ArrayBuffer& rotations) {
-  setFloats(gaussian_rig_set_rotations, _rig, rotations);
-}
-
-void HybridGnmRig::setTranslation(double x, double y, double z) {
-  check(gaussian_rig_set_translation(_rig, static_cast<float>(x), static_cast<float>(y), static_cast<float>(z)));
+void HybridGnmRig::commitFrame(const RigFrame& frame) {
+  GaussianRigFrame native{};
+  if (frame.expression.has_value()) {
+    native.expression = floats(*frame.expression, native.expression_length);
+  }
+  if (frame.rotations.has_value()) {
+    native.rotations = floats(*frame.rotations, native.rotations_length);
+  }
+  float translation[3];
+  if (frame.translation.has_value()) {
+    translation[0] = static_cast<float>(frame.translation->x);
+    translation[1] = static_cast<float>(frame.translation->y);
+    translation[2] = static_cast<float>(frame.translation->z);
+    native.translation = translation;
+  }
+  check(gaussian_rig_commit_frame(_rig, &native));
 }
 
 void HybridGnmRig::dispose() {

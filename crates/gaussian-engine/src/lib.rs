@@ -6,6 +6,6 @@ mod rig;
 mod scene;
 mod view;
 
-pub use rig::Rig;
+pub use rig::{Frame, Rig};
 pub use scene::{Scene, SceneSync};
 pub use view::{RenderOutcome, View};

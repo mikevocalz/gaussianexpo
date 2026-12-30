@@ -114,7 +114,7 @@ export function attachHeadphones(source: AudioNode, responses: readonly AudioBuf
 /** A precomputed native coefficient track, sampled against the same clock as voice.start. */
 export function expressionTrack(
   ctx: BaseAudioContext,
-  rig: { readonly expressionCount: number; setExpression(frame: ArrayBuffer): void },
+  rig: { readonly expressionCount: number; commitFrame(frame: { expression: ArrayBuffer }): void },
   frames: readonly ArrayBuffer[],
   fps: number,
   startsAt: number,
@@ -130,7 +130,7 @@ export function expressionTrack(
   function stop() {
     if (!active) return;
     active = false;
-    rig.setExpression(neutral);
+    rig.commitFrame({ expression: neutral });
   }
   function tick() {
     if (!active) return false;
@@ -140,7 +140,7 @@ export function expressionTrack(
       return false;
     }
     if (index >= 0 && index !== last) {
-      rig.setExpression(frames[index]);
+      rig.commitFrame({ expression: frames[index] });
       last = index;
     }
     return true;

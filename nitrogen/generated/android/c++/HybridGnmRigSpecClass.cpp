@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include <NitroModules/ArrayBuffer.hpp>
+#include <GaussianExpo/RigFrame.hpp>
 #include <memory>
 #include <NitroModules/Promise.hpp>
 #include <utility>
@@ -30,9 +31,7 @@ namespace margelo::nitro::gaussianexpo {
       clazz.registerHybridProperty("expressionCount", &HybridGnmRigSpec::getExpressionCount);
       clazz.registerHybridProperty("jointNames", &HybridGnmRigSpec::getJointNames);
       clazz.registerHybridMethod("setIdentity", &HybridGnmRigSpec::setIdentity);
-      clazz.registerHybridMethod("setExpression", &HybridGnmRigSpec::setExpression);
-      clazz.registerHybridMethod("setRotations", &HybridGnmRigSpec::setRotations);
-      clazz.registerHybridMethod("setTranslation", &HybridGnmRigSpec::setTranslation);
+      clazz.registerHybridMethod("commitFrame", &HybridGnmRigSpec::commitFrame);
       clazz.registerStaticHybridMethod("load", &HybridGnmRigSpecBindings::load);
     });
     return hybridClass;

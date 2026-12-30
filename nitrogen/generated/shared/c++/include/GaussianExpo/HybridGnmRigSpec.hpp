@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 #include <NitroModules/ArrayBuffer.hpp>
+#include <GaussianExpo/RigFrame.hpp>
 #include <memory>
 // Forward declaration of `HybridGnmRigSpec` to properly resolve imports.
 namespace margelo::nitro::gaussianexpo { class HybridGnmRigSpec; }
@@ -57,9 +58,7 @@ namespace margelo::nitro::gaussianexpo {
     public:
       // Methods
       virtual void setIdentity(const ArrayBuffer& coefficients) = 0;
-      virtual void setExpression(const ArrayBuffer& coefficients) = 0;
-      virtual void setRotations(const ArrayBuffer& rotations) = 0;
-      virtual void setTranslation(double x, double y, double z) = 0;
+      virtual void commitFrame(const RigFrame& frame) = 0;
 
     protected:
       // Hybrid Setup

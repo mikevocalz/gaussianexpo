@@ -14,7 +14,7 @@ function Preview() {
     const id = setInterval(() => {
       const offset = (Math.floor((Date.now() - start) / 100) % 600) * 68;
       frame.set(preview.track.subarray(offset, offset + 68));
-      preview.rig.setExpression(frame.buffer);
+      preview.rig.commitFrame({ expression: frame.buffer });
     }, 100);
     return () => clearInterval(id);
   }, [ready, preview]);

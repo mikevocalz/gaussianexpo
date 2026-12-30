@@ -83,7 +83,7 @@ The view is transparent behind the splats. Without a camera it frames the scene 
 
 ## 5. Pose and animate
 
-Parameter buffers contain 32-bit floats. Setters copy input, so reuse typed arrays rather than allocating new ones each frame.
+Parameter buffers contain 32-bit floats. `commitFrame` copies its input, so reuse typed arrays rather than allocating new ones each frame. It sets everything you pass under one lock, so the renderer never draws a new expression on an old pose. Fields you leave out keep their last value.
 
 ~~~ts
 const rotations = new Float32Array(rig.jointNames.length * 3);
@@ -91,9 +91,11 @@ const expression = new Float32Array(rig.expressionCount);
 
 // One bone-aligned axis-angle triplet per joint, in radians.
 rotations.set([0.1, 0, 0], 0);
-rig.setRotations(rotations.buffer);
-rig.setExpression(expression.buffer);
-rig.setTranslation(0, 0, 0);
+rig.commitFrame({
+  expression: expression.buffer,
+  rotations: rotations.buffer,
+  translation: { x: 0, y: 0, z: 0 },
+});
 ~~~
 
 Use rig.jointNames to map names to offsets; joint index i begins at i * 3. Translation is in metres. Read counts from the loaded model rather than hardcoding them.

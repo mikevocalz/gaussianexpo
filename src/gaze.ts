@@ -7,7 +7,7 @@ export interface EyeDirection {
 /**
  * Compile a per-eye writer for GNM Body v4 (rig-aligned eye joint axes).
  * Updates only the named eye triplets; the caller remains the sole writer of
- * the complete rotation buffer passed into GnmRig.setRotations.
+ * the complete rotation buffer passed to GnmRig.commitFrame.
  */
 export function createBodyV4GazeWriter(jointNames: readonly string[]) {
   const index = (name: string) => {

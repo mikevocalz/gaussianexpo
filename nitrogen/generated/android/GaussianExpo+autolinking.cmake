@@ -27,6 +27,7 @@ target_sources(GaussianExpo PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridGnmRigSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/LoadOptions.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/Quaternion.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/RigFrame.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/Vector3.cpp"
 )
 

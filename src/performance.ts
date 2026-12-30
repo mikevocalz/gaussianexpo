@@ -15,7 +15,7 @@ function fill(target: Float32Array, source: readonly number[]) {
 
 /** Supply tracking and audio on the same monotonic clock. Call reset on a seek. */
 export function createPersonaDriver(
-  rig: Pick<GnmRig, 'expressionCount' | 'jointNames' | 'setExpression' | 'setRotations'>,
+  rig: Pick<GnmRig, 'expressionCount' | 'jointNames' | 'commitFrame'>,
   audio?: ExpressionTimeline,
 ) {
   const expression = new Float32Array(rig.expressionCount);
@@ -27,15 +27,18 @@ export function createPersonaDriver(
       const weights = tracked ?? audio?.sample(seconds);
       if (weights) fill(expression, weights);
       if (rotations) fill(rotation, rotations);
-      if (weights) rig.setExpression(expression.buffer);
-      if (rotations) rig.setRotations(rotation.buffer);
+      if (weights || rotations) {
+        rig.commitFrame({
+          expression: weights ? expression.buffer : undefined,
+          rotations: rotations ? rotation.buffer : undefined,
+        });
+      }
       last = seconds;
       return true;
     },
     reset() {
       last = -Infinity;
-      rig.setExpression(expression.fill(0).buffer);
-      rig.setRotations(rotation.fill(0).buffer);
+      rig.commitFrame({ expression: expression.fill(0).buffer, rotations: rotation.fill(0).buffer });
     },
   };
 }
@@ -44,7 +47,7 @@ export function createPersonaDriver(
  * Head pose and gaze stay with the tracker. Reset on interruption or tracking takeover.
  */
 export function createHeadSpeechPlayer(
-  rig: Pick<GnmRig, 'identityCount' | 'expressionCount' | 'setExpression'>,
+  rig: Pick<GnmRig, 'identityCount' | 'expressionCount' | 'commitFrame'>,
   track: ArrayBuffer,
 ) {
   const stride = 68 * 4;
@@ -73,12 +76,12 @@ export function createHeadSpeechPlayer(
       if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('Invalid audio time');
       const index = Math.min(frames, Math.floor(seconds * 30 + 1e-9));
       if (index === last) return false;
-      rig.setExpression(buffers[index] ?? neutral);
+      rig.commitFrame({ expression: buffers[index] ?? neutral });
       last = index;
       return true;
     },
     reset() {
-      rig.setExpression(neutral);
+      rig.commitFrame({ expression: neutral });
       last = -1;
     },
   };

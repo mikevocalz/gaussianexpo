@@ -15,8 +15,10 @@ const binding = { joint:'finger',side:'left',source:'indexIntermediate',parent:'
 function setup() {
   const out = {};
   const rig = {jointNames:['head','left_eye','right_eye','finger'],expressionCount:3,
-    setExpression: b => out.face = [...new Float32Array(b)],
-    setRotations: b => out.pose = [...new Float32Array(b)]};
+    commitFrame: f => {
+      if (f.expression) out.face = [...new Float32Array(f.expression)];
+      if (f.rotations) out.pose = [...new Float32Array(f.rotations)];
+    }};
   return { out, rig, driver:createSpatialPersonaDriver(rig,[binding],{sample:t=>[t,1,2]}) };
 }
 const hand = (p,c) => ({indexProximal:{orientation:p},indexIntermediate:{orientation:c}});

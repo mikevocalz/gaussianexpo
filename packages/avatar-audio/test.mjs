@@ -65,7 +65,7 @@ test('eight stereo WAVs have correct ear orientation', async () => {
 
 test('Nitro expression playback follows audio clock, skips stale frames and releases', () => {
   const {context,calls}=scene();
-  const rig={expressionCount:383,setExpression:f=>calls.push(f)};
+  const rig={expressionCount:383,commitFrame:f=>calls.push(f.expression)};
   const frames=Array.from({length:3},()=>new ArrayBuffer(1532));
   assert.throws(()=>expressionTrack(context,rig,[new ArrayBuffer(272)],24,3));
   const track=expressionTrack(context,rig,frames,24,3);

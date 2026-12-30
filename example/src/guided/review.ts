@@ -1,3 +1,5 @@
+import { Shown } from '../ui/messages.ts';
+
 export const review = [
   'Same person, lighting, skin tone, hairstyle and clothing across views',
   'Both ears and lobes, hairline, braids or hair, crown and nape in frame',
@@ -7,7 +9,7 @@ export const review = [
 ];
 export function endpoint(url: string) {
   if (!/^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(url))
-    throw Error('Use the private HTTPS origin only.');
+    throw new Shown('Enter your server as an HTTPS address, such as https://studio.example.org.');
   return url.replace(/\/$/, '');
 }
 export function approved(checks: boolean[], ready: boolean) {

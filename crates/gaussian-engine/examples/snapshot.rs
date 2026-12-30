@@ -7,7 +7,7 @@
 use std::{error::Error, fs, path::Path, sync::Arc, time::Instant};
 
 use gaussian_core::{Camera, SourceAxes, glam::Vec3};
-use gaussian_engine::{Rig, Scene, SceneSync};
+use gaussian_engine::{Frame, Rig, Scene, SceneSync};
 use gaussian_gnm::{Alignment, Region};
 use gaussian_io::Format;
 use gaussian_render::{Image, ImageRenderer};
@@ -73,8 +73,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut expression = vec![0.0; rig.model().expression_len()];
     expression[200] = 2.5;
     expression[201] = -2.0;
-    rig.set_rotations(&rotations)?;
-    rig.set_expression(&expression)?;
+    rig.commit_frame(Frame {
+        expression: Some(&expression),
+        rotations: Some(&rotations),
+        translation: None,
+    })?;
     shoot("posed", &scene, 0.0)?;
     shoot("side", &scene, 0.9)?;
     scene.set_region_opacity(Region::LeftHand, 0.0);

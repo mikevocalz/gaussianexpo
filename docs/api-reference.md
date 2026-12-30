@@ -61,16 +61,16 @@ Returns Promise<GnmRig> from a .gnmpack ArrayBuffer.
 | expressionCount: number | Expression coefficient count |
 | jointNames: string[] | Control joint names in rotation order |
 
-### Parameter setters
+### Parameters
 
-The three buffer setters take an ArrayBuffer of 32-bit floats, validate its length and values, and copy it before returning. Translation takes three scalar numbers, not a buffer.
+`setIdentity(buffer)` and `commitFrame(frame)` take ArrayBuffers of 32-bit floats, validate their length and values, and copy them before returning. `commitFrame` stores every field you pass under one lock, so the renderer never draws half of a frame. Fields you leave out keep their last value. If any field is invalid, it throws and stores nothing.
 
-| Method | Required values | Units / order |
+| Call | Required values | Units / order |
 | --- | --- | --- |
 | setIdentity(buffer) | identityCount floats | GNM identity coefficient order |
-| setExpression(buffer) | expressionCount floats | GNM expression coefficient order |
-| setRotations(buffer) | jointNames.length * 3 floats | Bone-aligned axis-angle triplet per joint, radians |
-| setTranslation(x, y, z) | 3 scalar arguments | Root offset in metres |
+| commitFrame({ expression }) | expressionCount floats | GNM expression coefficient order |
+| commitFrame({ rotations }) | jointNames.length * 3 floats | Bone-aligned axis-angle triplet per joint, radians |
+| commitFrame({ translation }) | Vector3 | Root offset in metres |
 
 Use new Float32Array(count) and pass its .buffer. For joint index i, rotation begins at i * 3. Model names and parameter order are authoritative.
 

@@ -21,9 +21,7 @@ public:
   std::vector<std::string> getJointNames() override;
 
   void setIdentity(const ArrayBuffer& coefficients) override;
-  void setExpression(const ArrayBuffer& coefficients) override;
-  void setRotations(const ArrayBuffer& rotations) override;
-  void setTranslation(double x, double y, double z) override;
+  void commitFrame(const RigFrame& frame) override;
 
   void dispose() override;
   size_t getExternalMemorySize() noexcept override;

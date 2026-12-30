@@ -2,16 +2,15 @@ import 'react-native-nitro-modules';
 
 export { GaussianView, type GaussianViewProps } from './GaussianView';
 export { GaussianScene } from './specs/GaussianScene.nitro';
-export type {
-  Alignment,
-  LoadOptions,
-  PersonaRegion,
-  Quaternion,
-  SplatFormat,
-  UpAxis,
-  Vector3,
-} from './specs/GaussianScene.nitro';
-export type { Camera } from './specs/NativeGaussianView.nitro';
+export type { Alignment } from './specs/types/Alignment';
+export type { Camera } from './specs/types/Camera';
+export type { LoadOptions } from './specs/types/LoadOptions';
+export type { PersonaRegion } from './specs/types/PersonaRegion';
+export type { Quaternion } from './specs/types/Quaternion';
+export type { RigFrame } from './specs/types/RigFrame';
+export type { SplatFormat } from './specs/types/SplatFormat';
+export type { UpAxis } from './specs/types/UpAxis';
+export type { Vector3 } from './specs/types/Vector3';
 export { createBodyV4GazeWriter, type EyeDirection } from './gaze';
 export { GnmRig } from './specs/GnmRig.nitro';
 export { createHeadSpeechPlayer, createPersonaDriver, type ExpressionTimeline } from './performance';

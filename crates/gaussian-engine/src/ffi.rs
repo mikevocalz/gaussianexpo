@@ -13,7 +13,7 @@ use std::{
     sync::Arc,
 };
 
-use crate::{RenderOutcome, Rig, Scene, View, registry::Registry, view::Lens};
+use crate::{Frame, RenderOutcome, Rig, Scene, View, registry::Registry, view::Lens};
 use gaussian_core::{
     SourceAxes,
     glam::{Quat, Vec3, Vec4},
@@ -22,7 +22,7 @@ use gaussian_gnm::{Alignment, ParameterError, Region};
 use gaussian_io::Format;
 
 /// Changes when the ABI does. Callers compare it with their header.
-pub const GAUSSIAN_ABI_VERSION: u32 = 2;
+pub const GAUSSIAN_ABI_VERSION: u32 = 3;
 
 static SCENES: Registry<Scene> = Registry::new();
 static RIGS: Registry<Rig> = Registry::new();
@@ -114,6 +114,22 @@ pub struct GaussianAlignment {
     pub rotation: [f32; 4],
     /// Translation in metres.
     pub translation: [f32; 3],
+}
+
+/// One frame of rig parameters. A null pointer leaves that field at its last value.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct GaussianRigFrame {
+    /// One float per expression component, or null.
+    pub expression: *const f32,
+    /// Number of floats at `expression`.
+    pub expression_length: usize,
+    /// A bone-aligned axis-angle triplet per joint in radians, or null.
+    pub rotations: *const f32,
+    /// Number of floats at `rotations`.
+    pub rotations_length: usize,
+    /// Root joint offset in metres as three floats, or null.
+    pub translation: *const f32,
 }
 
 /// A perspective camera.
@@ -391,38 +407,32 @@ pub unsafe extern "C" fn gaussian_rig_set_identity(
     unsafe { set_parameters(rig, data, length, Rig::set_identity) }
 }
 
-/// Sets the facial expression.
+/// Sets the expression, rotations and translation that are not null, all under one lock.
 ///
 /// # Safety
-/// `data` must be readable for `length` floats.
+/// `frame` must point to a readable `GaussianRigFrame` whose non-null pointers are readable for
+/// their lengths, and for three floats in the case of `translation`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gaussian_rig_set_expression(
+pub unsafe extern "C" fn gaussian_rig_commit_frame(
     rig: u32,
-    data: *const f32,
-    length: usize,
+    frame: *const GaussianRigFrame,
 ) -> GaussianStatus {
-    // SAFETY: guaranteed by the caller.
-    unsafe { set_parameters(rig, data, length, Rig::set_expression) }
-}
-
-/// Sets a bone-aligned axis-angle triplet per joint, in radians.
-///
-/// # Safety
-/// `data` must be readable for `length` floats.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn gaussian_rig_set_rotations(
-    rig: u32,
-    data: *const f32,
-    length: usize,
-) -> GaussianStatus {
-    // SAFETY: guaranteed by the caller.
-    unsafe { set_parameters(rig, data, length, Rig::set_rotations) }
-}
-
-/// Moves the root joint, in metres.
-#[unsafe(no_mangle)]
-pub extern "C" fn gaussian_rig_set_translation(rig: u32, x: f32, y: f32, z: f32) -> GaussianStatus {
-    status(|| self::rig(rig)?.set_translation(Vec3::new(x, y, z)).map_err(text))
+    status(|| {
+        // SAFETY: guaranteed by the caller.
+        let frame = unsafe { frame.as_ref() }.ok_or("frame is null")?;
+        // SAFETY: guaranteed by the caller.
+        let optional = |data: *const f32, length: usize| unsafe {
+            if data.is_null() { Ok(None) } else { values(data, length).map(Some) }
+        };
+        let translation =
+            optional(frame.translation, 3)?.map(|value| Vec3::new(value[0], value[1], value[2]));
+        let frame = Frame {
+            expression: optional(frame.expression, frame.expression_length)?,
+            rotations: optional(frame.rotations, frame.rotations_length)?,
+            translation,
+        };
+        self::rig(rig)?.commit_frame(frame).map_err(text)
+    })
 }
 
 #[cfg(any(target_vendor = "apple", target_os = "android"))]

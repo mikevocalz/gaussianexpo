@@ -249,6 +249,7 @@ dependencies = [
 name = "gaussian-engine"
 version = "0.1.0"
 dependencies = [
+ "bytemuck",
  "gaussian-core",
  "gaussian-gnm",
  "gaussian-io",

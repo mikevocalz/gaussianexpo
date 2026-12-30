@@ -1,8 +1,8 @@
 /** The expression-only portion of a GNM rig. No identity or pose setters are used. */
 export interface ExpressionRig {
   readonly expressionCount: number;
-  /** Copies one buffer of model-ordered float32 coefficients. */
-  setExpression(coefficients: ArrayBuffer): void;
+  /** Copies one buffer of model-ordered float32 coefficients from `frame.expression`. */
+  commitFrame(frame: { expression: ArrayBuffer }): void;
 }
 
 /**
@@ -75,7 +75,7 @@ export function createExpressionController<Control extends string>(
   const output = new Float32Array(size);
   const send = (coefficients: Float64Array) => {
     output.set(coefficients);
-    rig.setExpression(output.buffer);
+    rig.commitFrame({ expression: output.buffer });
   };
   return {
     apply(weights) {

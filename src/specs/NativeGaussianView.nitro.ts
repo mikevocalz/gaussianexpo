@@ -1,19 +1,7 @@
 import { Android, Apple, type HybridView } from 'react-native-nitro-modules';
-import type { Vector3 } from './GaussianScene.nitro';
+import type { Camera } from './types/Camera';
 
 export * from '#nitro/NativeGaussianView';
-
-/** A perspective camera. */
-export interface Camera {
-  position: Vector3;
-  target: Vector3;
-  /** Vertical field of view in radians. */
-  verticalFov: number;
-  /** Near plane distance. */
-  near: number;
-  /** Far plane distance. */
-  far: number;
-}
 
 /**
  * The view behind `GaussianView`.

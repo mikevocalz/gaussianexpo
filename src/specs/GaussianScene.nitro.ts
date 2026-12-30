@@ -1,45 +1,11 @@
 import { Android, Apple, type HybridObject } from 'react-native-nitro-modules';
 import type { GnmRig } from './GnmRig.nitro';
+import type { Alignment } from './types/Alignment';
+import type { LoadOptions } from './types/LoadOptions';
+import type { PersonaRegion } from './types/PersonaRegion';
+import type { Vector3 } from './types/Vector3';
 
 export * from '#nitro/GaussianScene';
-
-/** A splat file format. `.splat` files have no header, so they must be named. */
-export type SplatFormat = 'ply' | 'spz' | 'splat';
-
-/** Which way is up in a PLY or `.splat` file. SPZ files record it themselves. */
-export type UpAxis = 'y-down' | 'y-up';
-
-/** A part of a persona that can be faded on its own. */
-export type PersonaRegion = 'bust' | 'left-hand' | 'right-hand';
-
-/** A point or direction. +X is right, +Y is up, and +Z points at the viewer. */
-export interface Vector3 {
-  x: number;
-  y: number;
-  z: number;
-}
-
-/** A unit quaternion. */
-export interface Quaternion {
-  x: number;
-  y: number;
-  z: number;
-  w: number;
-}
-
-export interface LoadOptions {
-  /** Detected from the file if left out. */
-  format?: SplatFormat;
-  /** Defaults to `y-down`, which 3DGS trainers write. */
-  upAxis?: UpAxis;
-}
-
-/** Moves a cloud onto a rig: scale first, then rotation, then translation. */
-export interface Alignment {
-  scale: number;
-  rotation: Quaternion;
-  translation: Vector3;
-}
 
 /** A decoded splat cloud, optionally attached to a rig. */
 @Apple({

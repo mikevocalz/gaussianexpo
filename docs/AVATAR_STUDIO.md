@@ -42,7 +42,7 @@ const { scene, rig, maxDistance } = await loadHeadAvatar({
   manifest, splats, rig: rigBytes, sha256, splatBudget: 150000,
 });
 // Pass scene to GaussianView. Inspect maxDistance in metres for alignment errors.
-rig.setExpression(openXR68Buffer);
+rig.commitFrame({ expression: openXR68Buffer });
 ```
 
 Each input is 68 little-endian float32 weights in the order in studio.OPENXR.

@@ -1,12 +1,13 @@
 import { Android, Apple, type HybridObject } from 'react-native-nitro-modules';
+import type { RigFrame } from './types/RigFrame';
 
 export * from '#nitro/GnmRig';
 
 /**
  * A GNM Body v4 or baked Head v4 model and the parameters that drive it.
  *
- * Every setter copies its input, so an app can reuse one buffer for each frame. Buffers hold
- * 32-bit floats and must have exactly the length that the matching count asks for.
+ * Inputs are copied, so an app can reuse one buffer for each frame. Buffers hold 32-bit floats and
+ * must have exactly the length that the matching count asks for.
  */
 @Apple({
   language: 'c++',
@@ -29,10 +30,11 @@ export declare class GnmRig extends HybridObject {
 
   /** Sets the body and face shape. Bind scenes after this, not before. */
   setIdentity(coefficients: ArrayBuffer): void;
-  /** Sets the facial expression. */
-  setExpression(coefficients: ArrayBuffer): void;
-  /** Sets a bone-aligned axis-angle triplet per joint, in radians. */
-  setRotations(rotations: ArrayBuffer): void;
-  /** Moves the root joint, in metres. */
-  setTranslation(x: number, y: number, z: number): void;
+
+  /**
+   * Commits expression, rotations and translation together, so the renderer never draws half of a
+   * frame. Omitted fields keep their last value. Throws without changing anything when a field does
+   * not fit the rig.
+   */
+  commitFrame(frame: RigFrame): void;
 }

@@ -7,12 +7,12 @@ function fixture(profile) {
   const buffers = [];
   const rig = {
     expressionCount: 3,
-    setExpression(buffer) {
-      buffers.push(buffer);
-      frames.push(Array.from(new Float32Array(buffer)));
+    commitFrame(frame) {
+      assert.equal(frame.rotations, undefined, 'never set pose while animating');
+      buffers.push(frame.expression);
+      frames.push(Array.from(new Float32Array(frame.expression)));
     },
     setIdentity() { assert.fail('never set identity while animating'); },
-    setRotations() { assert.fail('never set pose while animating'); },
   };
   return { controller: createExpressionController(rig, profile), frames, buffers };
 }

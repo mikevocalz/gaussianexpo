@@ -73,8 +73,7 @@ function animate(rig: GnmRig, isRunning: Synchronizable<boolean>) {
     expression[LOWER_FACE[0]] = 1.5 * Math.sin(seconds * 2.1);
     expression[LOWER_FACE[1]] = 1.5 * Math.sin(seconds * 1.7);
 
-    rig.setRotations(rotations.buffer);
-    rig.setExpression(expression.buffer);
+    rig.commitFrame({ expression: expression.buffer, rotations: rotations.buffer });
     requestAnimationFrame(draw);
   });
 }

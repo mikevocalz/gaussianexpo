@@ -4,9 +4,15 @@ import { createHeadSpeechPlayer, createPersonaDriver } from '../src/performance.
 
 test('camera weights take precedence over calibrated audio, stale frames are ignored', () => {
   const records = [];
+  let commits = 0;
   const record = buffer => records.push([...new Float32Array(buffer)]);
   const driver = createPersonaDriver({
-    expressionCount: 2, jointNames: ['head'], setExpression: record, setRotations: record,
+    expressionCount: 2, jointNames: ['head'],
+    commitFrame(frame) {
+      commits++;
+      if (frame.expression) record(frame.expression);
+      if (frame.rotations) record(frame.rotations);
+    },
   }, { sample: seconds => [seconds, 0] });
   assert.equal(driver.frame(1, undefined, [0, 1, 0]), true);
   assert.equal(driver.frame(2, [0, 1]), true);
@@ -15,6 +21,7 @@ test('camera weights take precedence over calibrated audio, stale frames are ign
   assert.throws(() => driver.frame(3, [1, 1], [0, Infinity, 1]));
   assert.throws(() => driver.frame(3, [1]));
   assert.deepEqual(records, [[1, 0], [0, 1, 0], [0, 1]]);
+  assert.equal(commits, 2, 'expression and rotations of one frame go in one commit');
   driver.reset();
   assert.equal(driver.frame(0), true);
   assert.deepEqual(records.slice(-3), [[0, 0], [0, 0, 0], [0, 0]]);
@@ -23,7 +30,7 @@ test('camera weights take precedence over calibrated audio, stale frames are ign
 test('Head playback uses separate Nitro buffers, seeks and releases the face', () => {
   const a = [], b = [];
   const rig = log => ({identityCount:0, expressionCount:68,
-    setExpression: data => log.push(new Float32Array(data)[24])});
+    commitFrame: frame => log.push(new Float32Array(frame.expression)[24])});
   const track = new Float32Array(136);
   track[24] = .5;
   track[92] = 1;

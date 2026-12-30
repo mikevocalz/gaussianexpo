@@ -12,7 +12,7 @@
 /**
  * Changes when the ABI does. Callers compare it with their header.
  */
-#define GAUSSIAN_ABI_VERSION 2
+#define GAUSSIAN_ABI_VERSION 3
 
 /**
  * File formats. Values outside this list are errors.
@@ -163,6 +163,32 @@ typedef struct GaussianRigInfo {
 } GaussianRigInfo;
 
 /**
+ * One frame of rig parameters. A null pointer leaves that field at its last value.
+ */
+typedef struct GaussianRigFrame {
+  /**
+   * One float per expression component, or null.
+   */
+  const float *expression;
+  /**
+   * Number of floats at `expression`.
+   */
+  size_t expression_length;
+  /**
+   * A bone-aligned axis-angle triplet per joint in radians, or null.
+   */
+  const float *rotations;
+  /**
+   * Number of floats at `rotations`.
+   */
+  size_t rotations_length;
+  /**
+   * Root joint offset in metres as three floats, or null.
+   */
+  const float *translation;
+} GaussianRigFrame;
+
+/**
  * A perspective camera.
  */
 typedef struct GaussianCamera {
@@ -280,25 +306,13 @@ enum GaussianStatus gaussian_rig_joint_name(uint32_t rig,
 enum GaussianStatus gaussian_rig_set_identity(uint32_t rig, const float *data, size_t length);
 
 /**
- * Sets the facial expression.
+ * Sets the expression, rotations and translation that are not null, all under one lock.
  *
  * # Safety
- * `data` must be readable for `length` floats.
+ * `frame` must point to a readable `GaussianRigFrame` whose non-null pointers are readable for
+ * their lengths, and for three floats in the case of `translation`.
  */
-enum GaussianStatus gaussian_rig_set_expression(uint32_t rig, const float *data, size_t length);
-
-/**
- * Sets a bone-aligned axis-angle triplet per joint, in radians.
- *
- * # Safety
- * `data` must be readable for `length` floats.
- */
-enum GaussianStatus gaussian_rig_set_rotations(uint32_t rig, const float *data, size_t length);
-
-/**
- * Moves the root joint, in metres.
- */
-enum GaussianStatus gaussian_rig_set_translation(uint32_t rig, float x, float y, float z);
+enum GaussianStatus gaussian_rig_commit_frame(uint32_t rig, const struct GaussianRigFrame *frame);
 
 /**
  * Destroys a view. Null is ignored.

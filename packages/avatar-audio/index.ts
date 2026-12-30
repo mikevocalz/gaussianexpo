@@ -111,7 +111,11 @@ export function attachHeadphones(source: AudioNode, responses: readonly AudioBuf
   };
 }
 
-/** A precomputed native coefficient track, sampled against the same clock as voice.start. */
+/** Expression channels of each supported rig (D8). */
+const PROFILES: Readonly<Record<number, string>> = { 68: 'Head v4', 383: 'Body v4' };
+
+/** A precomputed native coefficient track, sampled against the same clock as voice.start.
+ * Each frame holds one float per rig expression channel. */
 export function expressionTrack(
   ctx: BaseAudioContext,
   rig: { readonly expressionCount: number; commitFrame(frame: { expression: ArrayBuffer }): void },
@@ -120,11 +124,15 @@ export function expressionTrack(
   startsAt: number,
 ) {
   valid(fps, startsAt);
-  if (fps <= 0 || startsAt < 0 || !frames.length || rig.expressionCount !== 383 ||
-      frames.some(f => f.byteLength !== 1532 || !new Float32Array(f).every(Number.isFinite))) {
-    throw new RangeError('Expected finite GNM Body v4 frames and positive frame rate');
+  const channels = rig.expressionCount;
+  const profile = PROFILES[channels];
+  if (!profile) throw new RangeError(`Unsupported rig: expression count ${channels}`);
+  const bytes = channels * 4;
+  if (fps <= 0 || startsAt < 0 || !frames.length ||
+      frames.some(f => f.byteLength !== bytes || !new Float32Array(f).every(Number.isFinite))) {
+    throw new RangeError(`Expected finite ${channels}-channel ${profile} frames and positive frame rate`);
   }
-  const neutral = new ArrayBuffer(1532);
+  const neutral = new ArrayBuffer(bytes);
   let last = -1;
   let active = true;
   function stop() {

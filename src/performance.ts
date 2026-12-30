@@ -43,23 +43,29 @@ export function createPersonaDriver(
   };
 }
 
-/** Load a 30 Hz little-endian Head v4 performance once. Drive with the audio clock.
- * Head pose and gaze stay with the tracker. Reset on interruption or tracking takeover.
+/** Expression channels of each supported rig (D8). */
+const PROFILES: Readonly<Record<number, string>> = { 68: 'Head v4', 383: 'Body v4' };
+
+/** Load a 30 Hz little-endian performance once, with one float per rig expression channel per frame.
+ * Drive with the audio clock. Head pose and gaze stay with the tracker. Reset on interruption or
+ * tracking takeover.
  */
 export function createHeadSpeechPlayer(
-  rig: Pick<GnmRig, 'identityCount' | 'expressionCount' | 'commitFrame'>,
+  rig: Pick<GnmRig, 'expressionCount' | 'commitFrame'>,
   track: ArrayBuffer,
 ) {
-  const stride = 68 * 4;
-  if (rig.identityCount !== 0 || rig.expressionCount !== 68 ||
-      !track.byteLength || track.byteLength % stride) {
-    throw new RangeError('Expected a baked OpenXR Head and complete 68-channel frames');
+  const channels = rig.expressionCount;
+  const profile = PROFILES[channels];
+  if (!profile) throw new RangeError(`Unsupported rig: expression count ${channels}`);
+  const stride = channels * 4;
+  if (!track.byteLength || track.byteLength % stride) {
+    throw new RangeError(`Expected complete ${channels}-channel ${profile} frames`);
   }
   const frames = track.byteLength / stride;
   const view = new DataView(track);
   const buffers = Array.from({ length: frames }, (_, i) => {
-    const row = new Float32Array(68);
-    for (let j = 0; j < 68; j++) {
+    const row = new Float32Array(channels);
+    for (let j = 0; j < channels; j++) {
       const value = view.getFloat32(i * stride + j * 4, true);
       if (!Number.isFinite(value) || value < 0 || value > 1) {
         throw new RangeError('Invalid expression weight');

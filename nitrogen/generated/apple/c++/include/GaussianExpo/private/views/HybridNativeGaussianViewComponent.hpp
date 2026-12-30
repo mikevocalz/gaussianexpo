@@ -26,8 +26,7 @@
 #include <GaussianExpo/private/Vector3-Swift.hpp>
 #include <GaussianExpo/private/Camera-Swift.hpp>
 #include <NitroModules/Callback.hpp>
-#include <NitroModules/NitroModules-Swift-Cxx-Umbrella.hpp>
-#include <NitroModules/JSIConverter+SwiftString.hpp>
+#include <exception>
 #include <memory>
 #include <NitroModules/HybridObject.hpp>
 #include <functional>
@@ -57,7 +56,7 @@ namespace margelo::nitro::gaussianexpo::views {
     nitro::ReactProp<swift::Optional<double>> sceneId;
     nitro::ReactProp<swift::Optional<::GaussianExpo::Camera>> camera;
     nitro::ReactProp<swift::Optional<Callback<void()>>> onReady;
-    nitro::ReactProp<swift::Optional<Callback<void(const swift::String&)>>> onError;
+    nitro::ReactProp<swift::Optional<Callback<void(const std::exception_ptr&)>>> onError;
     nitro::ReactProp<std::optional<Callback<void(const std::shared_ptr<HybridObject>& /* ref */)>>> hybridRef;
 
     [[nodiscard]]

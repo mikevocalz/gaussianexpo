@@ -10,8 +10,11 @@ export interface GaussianViewProps extends Pick<ViewProps, 'style' | 'testID'> {
   camera?: Camera;
   /** Called after the first frame of each scene. */
   onReady?: () => void;
-  /** Called when the scene or camera cannot be used, or when the GPU fails. */
-  onError?: (message: string) => void;
+  /**
+   * Called when the scene or camera cannot be used, or when the GPU fails.
+   * Read the cause with `getGaussianErrorCode(error)`; `E_GPU_LOST` leaves the view blank.
+   */
+  onError?: (error: Error) => void;
 }
 
 /** Draws a scene with Metal or Vulkan. The area behind the splats is transparent. */

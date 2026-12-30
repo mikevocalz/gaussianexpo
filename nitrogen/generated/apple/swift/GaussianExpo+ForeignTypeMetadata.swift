@@ -19,9 +19,9 @@ public func __nitro_GaussianExpo_metadata_Callback_void(_ request: UInt) -> (Uns
   return (unsafeBitCast(margelo.nitro.gaussianexpo.swift_bridge.Callback_void.self as Any.Type, to: UnsafeRawPointer.self), 0)
 }
 
-/// Exported copy of `$sSo7margeloO5nitroO0071Callback__cxxLRef__cxxConstswiftStringVoid_ixBFqaCEaaBfgEqqbBJclakEjadgVMa`, the type metadata accessor of `margelo.nitro.Callback<((__cxxLRef<__cxxConst<swift.String>>) -> Void)>`.
-@_silgen_name("nitro_GaussianExpo_metadata_Callback_void_swift__String")
-public func __nitro_GaussianExpo_metadata_Callback_void_swift__String(_ request: UInt) -> (UnsafeRawPointer, UInt) {
+/// Exported copy of `$sSo7margeloO5nitroO0076Callback__cxxLRef__cxxConststdexception_ptrVoid_dIGHsaHHaaBggEsnbBFdlakJkadgVMa`, the type metadata accessor of `margelo.nitro.Callback<((__cxxLRef<__cxxConst<std.exception_ptr>>) -> Void)>`.
+@_silgen_name("nitro_GaussianExpo_metadata_Callback_void_std__exception_ptr")
+public func __nitro_GaussianExpo_metadata_Callback_void_std__exception_ptr(_ request: UInt) -> (UnsafeRawPointer, UInt) {
   // Imported C++ records' metadata is always complete (MetadataState::Complete).
-  return (unsafeBitCast(margelo.nitro.gaussianexpo.swift_bridge.Callback_void_swift__String.self as Any.Type, to: UnsafeRawPointer.self), 0)
+  return (unsafeBitCast(margelo.nitro.gaussianexpo.swift_bridge.Callback_void_std__exception_ptr.self as Any.Type, to: UnsafeRawPointer.self), 0)
 }

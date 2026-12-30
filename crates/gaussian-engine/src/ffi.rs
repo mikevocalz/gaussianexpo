@@ -22,7 +22,7 @@ use gaussian_gnm::{Alignment, ParameterError, Region};
 use gaussian_io::Format;
 
 /// Changes when the ABI does. Callers compare it with their header.
-pub const GAUSSIAN_ABI_VERSION: u32 = 3;
+pub const GAUSSIAN_ABI_VERSION: u32 = 4;
 
 static SCENES: Registry<Scene> = Registry::new();
 static RIGS: Registry<Rig> = Registry::new();
@@ -31,14 +31,63 @@ thread_local! {
     static LAST_ERROR: RefCell<CString> = RefCell::default();
 }
 
-/// Result of a call.
+/// Result of a call. On failure, `gaussian_last_error` starts with the status code in brackets,
+/// for example `[E_FILE_INVALID] truncated file`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GaussianStatus {
     /// The call worked.
     Ok = 0,
-    /// The call failed. See `gaussian_last_error`.
-    Error = 1,
+    /// `E_INVALID_ARGUMENT`: an argument was null, the wrong length, out of range or not finite.
+    InvalidArgument = 1,
+    /// `E_FILE_INVALID`: a splat or rig file could not be decoded.
+    FileInvalid = 2,
+    /// `E_RELEASED`: the scene or rig was already released.
+    Released = 3,
+    /// `E_GPU_LOST`: the GPU could not be opened or stopped working.
+    GpuLost = 4,
+    /// `E_INTERNAL`: the engine hit a bug. The message has the details.
+    Internal = 5,
+}
+
+impl GaussianStatus {
+    /// The stable code that `gaussian_last_error` starts with. Empty for `Ok`.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Ok => "",
+            Self::InvalidArgument => "E_INVALID_ARGUMENT",
+            Self::FileInvalid => "E_FILE_INVALID",
+            Self::Released => "E_RELEASED",
+            Self::GpuLost => "E_GPU_LOST",
+            Self::Internal => "E_INTERNAL",
+        }
+    }
+}
+
+/// A failed call: the status to return and the message for `gaussian_last_error`.
+#[derive(Debug)]
+struct Failure {
+    status: GaussianStatus,
+    message: String,
+}
+
+impl Failure {
+    fn new(status: GaussianStatus, message: impl Display) -> Self {
+        Self { status, message: message.to_string() }
+    }
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self { status: GaussianStatus::InvalidArgument, message }
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(message: &str) -> Self {
+        Self::from(message.to_owned())
+    }
 }
 
 /// Result of `gaussian_view_render`.
@@ -158,40 +207,46 @@ fn set_error(message: &str) {
     LAST_ERROR.with_borrow_mut(|slot| *slot = message);
 }
 
-/// Runs `body`, turning errors and panics into `None` and a message.
-fn guard<T>(body: impl FnOnce() -> Result<T, String>) -> Option<T> {
-    match catch_unwind(AssertUnwindSafe(body)) {
-        Ok(Ok(value)) => Some(value),
-        Ok(Err(message)) => {
-            set_error(&message);
-            None
-        }
+/// Runs `body`, turning failures and panics into a status and a coded message.
+fn guard<T>(body: impl FnOnce() -> Result<T, Failure>) -> Result<T, GaussianStatus> {
+    let failure = match catch_unwind(AssertUnwindSafe(body)) {
+        Ok(Ok(value)) => return Ok(value),
+        Ok(Err(failure)) => failure,
         Err(panic) => {
             let message = panic
                 .downcast_ref::<String>()
                 .map(String::as_str)
                 .or_else(|| panic.downcast_ref::<&str>().copied())
                 .unwrap_or("unknown");
-            set_error(&format!("internal error: {message}"));
-            None
+            Failure::new(GaussianStatus::Internal, message)
         }
-    }
+    };
+    set_error(&format!("[{}] {}", failure.status.code(), failure.message));
+    Err(failure.status)
 }
 
-fn status(body: impl FnOnce() -> Result<(), String>) -> GaussianStatus {
-    guard(body).map_or(GaussianStatus::Error, |()| GaussianStatus::Ok)
+/// Runs a release that reports nothing to its caller. A panic still sets `gaussian_last_error`.
+fn release(body: impl FnOnce()) {
+    let _ = guard(|| {
+        body();
+        Ok(())
+    });
 }
 
-fn text(error: impl Display) -> String {
-    error.to_string()
+fn status(body: impl FnOnce() -> Result<(), Failure>) -> GaussianStatus {
+    guard(body).err().unwrap_or(GaussianStatus::Ok)
 }
 
-fn scene(id: u32) -> Result<Arc<Scene>, String> {
-    SCENES.get(id).ok_or_else(|| "scene was already released".into())
+fn invalid(error: impl Display) -> Failure {
+    Failure::new(GaussianStatus::InvalidArgument, error)
 }
 
-fn rig(id: u32) -> Result<Arc<Rig>, String> {
-    RIGS.get(id).ok_or_else(|| "rig was already released".into())
+fn scene(id: u32) -> Result<Arc<Scene>, Failure> {
+    SCENES.get(id).ok_or_else(|| Failure::new(GaussianStatus::Released, "scene was already released"))
+}
+
+fn rig(id: u32) -> Result<Arc<Rig>, Failure> {
+    RIGS.get(id).ok_or_else(|| Failure::new(GaussianStatus::Released, "rig was already released"))
 }
 
 /// # Safety
@@ -238,16 +293,17 @@ pub unsafe extern "C" fn gaussian_scene_load(
             GAUSSIAN_FORMAT_PLY => Some(Format::Ply),
             GAUSSIAN_FORMAT_SPZ => Some(Format::Spz),
             GAUSSIAN_FORMAT_SPLAT => Some(Format::Splat),
-            other => return Err(format!("unknown format {other}")),
+            other => return Err(invalid(format_args!("unknown format {other}"))),
         };
         let axes = match axes {
             GAUSSIAN_AXES_Y_DOWN => SourceAxes::YDown,
             GAUSSIAN_AXES_Y_UP => SourceAxes::YUp,
-            other => return Err(format!("unknown axes {other}")),
+            other => return Err(invalid(format_args!("unknown axes {other}"))),
         };
         // SAFETY: guaranteed by the caller.
         let bytes = unsafe { values(data, length) }?;
-        let scene = Scene::decode(bytes, format, axes).map_err(text)?;
+        let scene = Scene::decode(bytes, format, axes)
+            .map_err(|error| Failure::new(GaussianStatus::FileInvalid, error))?;
         let bounds = scene.bounds();
         let info = GaussianSceneInfo {
             splat_count: scene.cloud().len() as u32,
@@ -268,9 +324,8 @@ pub unsafe extern "C" fn gaussian_scene_load(
 /// Releases a scene. Views that show it keep it alive. Unknown numbers are ignored.
 #[unsafe(no_mangle)]
 pub extern "C" fn gaussian_scene_release(scene: u32) {
-    guard(|| {
+    release(|| {
         SCENES.remove(scene);
-        Ok(())
     });
 }
 
@@ -294,7 +349,7 @@ pub unsafe extern "C" fn gaussian_scene_bind(
             rotation: Quat::from_array(a.rotation),
             translation: Vec3::from(a.translation),
         });
-        let distance = self::scene(scene)?.bind(self::rig(rig)?, alignment).map_err(text)?;
+        let distance = self::scene(scene)?.bind(self::rig(rig)?, alignment).map_err(invalid)?;
         // SAFETY: guaranteed by the caller.
         unsafe { out_distance.write(distance) };
         Ok(())
@@ -324,7 +379,8 @@ pub unsafe extern "C" fn gaussian_rig_load(
 ) -> GaussianStatus {
     status(|| {
         // SAFETY: guaranteed by the caller.
-        let rig = Rig::from_pack(unsafe { values(data, length) }?).map_err(text)?;
+        let bytes = unsafe { values(data, length) }?;
+        let rig = Rig::from_pack(bytes).map_err(|error| Failure::new(GaussianStatus::FileInvalid, error))?;
         let info = GaussianRigInfo {
             identity_count: rig.model().identity_len() as u32,
             expression_count: rig.model().expression_len() as u32,
@@ -342,9 +398,8 @@ pub unsafe extern "C" fn gaussian_rig_load(
 /// Releases a rig. Scenes bound to it keep it alive. Unknown numbers are ignored.
 #[unsafe(no_mangle)]
 pub extern "C" fn gaussian_rig_release(rig: u32) {
-    guard(|| {
+    release(|| {
         RIGS.remove(rig);
-        Ok(())
     });
 }
 
@@ -389,7 +444,7 @@ unsafe fn set_parameters(
 ) -> GaussianStatus {
     status(|| {
         // SAFETY: guaranteed by the caller.
-        set(&*self::rig(rig)?, unsafe { values(data, length) }?).map_err(text)
+        set(&*self::rig(rig)?, unsafe { values(data, length) }?).map_err(invalid)
     })
 }
 
@@ -431,7 +486,7 @@ pub unsafe extern "C" fn gaussian_rig_commit_frame(
             rotations: optional(frame.rotations, frame.rotations_length)?,
             translation,
         };
-        self::rig(rig)?.commit_frame(frame).map_err(text)
+        self::rig(rig)?.commit_frame(frame).map_err(invalid)
     })
 }
 
@@ -441,7 +496,7 @@ mod create {
 
     use gaussian_render::{RenderError, SurfaceRenderer};
 
-    use super::{GaussianView, guard, text};
+    use super::{Failure, GaussianStatus, GaussianView, guard};
     use crate::View;
 
     fn create_view(
@@ -450,7 +505,8 @@ mod create {
     ) -> *mut GaussianView {
         guard(|| {
             let target = NonNull::new(target).ok_or("target is null")?;
-            let view = GaussianView(View::new(open(target).map_err(text)?));
+            let renderer = open(target).map_err(|error| Failure::new(GaussianStatus::GpuLost, error))?;
+            let view = GaussianView(View::new(renderer));
             Ok(Box::into_raw(Box::new(view)))
         })
         .unwrap_or(std::ptr::null_mut())
@@ -486,11 +542,8 @@ mod create {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gaussian_view_destroy(view: *mut GaussianView) {
     if !view.is_null() {
-        guard(|| {
-            // SAFETY: `create_view` made this pointer, and the caller gives it up.
-            drop(unsafe { Box::from_raw(view) });
-            Ok(())
-        });
+        // SAFETY: `create_view` made this pointer, and the caller gives it up.
+        release(|| drop(unsafe { Box::from_raw(view) }));
     }
 }
 
@@ -498,7 +551,7 @@ pub unsafe extern "C" fn gaussian_view_destroy(view: *mut GaussianView) {
 /// `view` must be null or a live view that no other thread is using.
 unsafe fn with_view(
     view: *mut GaussianView,
-    body: impl FnOnce(&mut View) -> Result<(), String>,
+    body: impl FnOnce(&mut View) -> Result<(), Failure>,
 ) -> GaussianStatus {
     // SAFETY: guaranteed by the caller.
     status(|| body(&mut unsafe { view.as_mut() }.ok_or("view is null")?.0))
@@ -529,7 +582,7 @@ pub unsafe extern "C" fn gaussian_view_resize(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gaussian_view_set_scene(view: *mut GaussianView, scene: u32) -> GaussianStatus {
     let set = |view: &mut View| {
-        view.set_scene(if scene == 0 { None } else { Some(self::scene(scene)?) }).map_err(text)
+        view.set_scene(if scene == 0 { None } else { Some(self::scene(scene)?) }).map_err(invalid)
     };
     // SAFETY: guaranteed by the caller.
     unsafe { with_view(view, set) }
@@ -593,7 +646,8 @@ pub unsafe extern "C" fn gaussian_view_render(view: *mut GaussianView) -> Gaussi
     guard(|| {
         // SAFETY: guaranteed by the caller.
         let view = unsafe { view.as_mut() }.ok_or("view is null")?;
-        Ok(match view.0.render().map_err(text)? {
+        let outcome = view.0.render().map_err(|error| Failure::new(GaussianStatus::GpuLost, error))?;
+        Ok(match outcome {
             RenderOutcome::Presented => GaussianFrame::Presented,
             RenderOutcome::Unchanged => GaussianFrame::Unchanged,
             RenderOutcome::Skipped => GaussianFrame::Skipped,

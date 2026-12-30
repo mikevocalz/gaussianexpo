@@ -66,7 +66,7 @@ A large maximum distance usually indicates a coordinate-space mismatch or a clou
 
 - Wait for GaussianScene.load and pass the result to GaussianView.
 - Check splatCount and skippedCount.
-- Add onError and log its message.
+- Add onError, log error.message and branch on getGaussianErrorCode(error).
 - Try automatic camera framing by omitting camera.
 - Confirm Metal/Vulkan support and rebuild after native changes.
 

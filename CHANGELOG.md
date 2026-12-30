@@ -20,6 +20,7 @@
 ### Changed
 
 - **Breaking:** `GnmRig.setExpression`, `setRotations` and `setTranslation` are replaced by `GnmRig.commitFrame({ expression?, rotations?, translation? })`. It stores every field under one lock, so a rendered frame can no longer pair a new expression with an old pose. Omitted fields keep their last value. The C ABI swaps `gaussian_rig_set_expression`, `gaussian_rig_set_rotations` and `gaussian_rig_set_translation` for `gaussian_rig_commit_frame`, and `GAUSSIAN_ABI_VERSION` is now 3.
+- **Breaking:** `GaussianView`'s `onError` now receives an `Error` instead of a string. Every native error message starts with a stable code (`[E_INVALID_ARGUMENT]`, `[E_FILE_INVALID]`, `[E_RELEASED]`, `[E_GPU_LOST]` or `[E_INTERNAL]`), and the new `getGaussianErrorCode(error)` reads it. In the C ABI, `GaussianStatus::Error` is replaced by one status per code, and `GAUSSIAN_ABI_VERSION` is now 4.
 - Spec types (`Vector3`, `Quaternion`, `Alignment`, `LoadOptions`, `SplatFormat`, `UpAxis`, `PersonaRegion`, `Camera`) moved to one file each under `src/specs/types/`. They are still exported from the package root.
 
 

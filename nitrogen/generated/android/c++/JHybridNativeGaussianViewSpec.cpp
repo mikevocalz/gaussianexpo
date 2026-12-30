@@ -13,9 +13,10 @@
 #include <GaussianExpo/private/JCamera.hpp>
 #include <GaussianExpo/private/JCallback_void.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
-#include <GaussianExpo/private/JCallback_void_std__string.hpp>
-#include <NitroModules/JNIConverter+String.hpp>
-#include <NitroModules/JSIConverter+JString.hpp>
+#include <GaussianExpo/private/JCallback_void_std__exception_ptr.hpp>
+#include <exception>
+#include <NitroModules/JNIConverter+Error.hpp>
+#include <NitroModules/JSIConverter+JThrowable.hpp>
 
 namespace margelo::nitro::gaussianexpo {
 
@@ -94,13 +95,13 @@ namespace margelo::nitro::gaussianexpo {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void::JavaPart>>> /* onReady */)>("setOnReady");
     __method(_javaPart, CxxPart::getClass(), onReady);
   }
-  jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__string::JavaPart>>> JHybridNativeGaussianViewSpec::getOnError() {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__string::JavaPart>>>()>("getOnError");
+  jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__exception_ptr::JavaPart>>> JHybridNativeGaussianViewSpec::getOnError() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__exception_ptr::JavaPart>>>()>("getOnError");
     auto __result = __method(_javaPart, CxxPart::getClass());
     return __result;
   }
-  void JHybridNativeGaussianViewSpec::setOnError(const jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__string::JavaPart>>>& onError) {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__string::JavaPart>>> /* onError */)>("setOnError");
+  void JHybridNativeGaussianViewSpec::setOnError(const jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__exception_ptr::JavaPart>>>& onError) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__exception_ptr::JavaPart>>> /* onError */)>("setOnError");
     __method(_javaPart, CxxPart::getClass(), onError);
   }
 

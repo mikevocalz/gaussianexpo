@@ -13,18 +13,18 @@ final class LayerRenderer: @unchecked Sendable {
   /// Nil if the GPU could not be opened or has failed. Every engine call is then skipped.
   private var view: OpaquePointer?
   /// Kept until JavaScript has set `onError`.
-  private var creationError: String?
+  private var creationError: RuntimeError?
   private var scene: UInt32 = 0
   private var awaitsFirstFrame = false
   private var onReady: (any Callback<(), Void>)?
-  private var onError: (any Callback<(String), Void>)?
+  private var onError: (any Callback<(any Error), Void>)?
 
   init(layer: CAMetalLayer) {
     nonisolated(unsafe) let layer = layer
     queue.async { [self] in
       view = gaussian_view_create_metal(Unmanaged.passUnretained(layer).toOpaque())
       if view == nil {
-        creationError = String(cString: gaussian_last_error())
+        creationError = RuntimeError(String(cString: gaussian_last_error()))
       }
     }
   }
@@ -44,14 +44,14 @@ final class LayerRenderer: @unchecked Sendable {
     scene: UInt32,
     camera: Camera?,
     onReady: (any Callback<(), Void>)?,
-    onError: (any Callback<(String), Void>)?
+    onError: (any Callback<(any Error), Void>)?
   ) {
     queue.async { [self] in
       self.onReady = onReady
       self.onError = onError
-      if let message = creationError, let onError {
+      if let error = creationError, let onError {
         creationError = nil
-        onError(message)
+        onError(error)
       }
       guard let view else { return }
       if self.scene != scene {
@@ -77,10 +77,10 @@ final class LayerRenderer: @unchecked Sendable {
         awaitsFirstFrame = false
         onReady?()
       case GaussianFrame_Failed:
-        let message = String(cString: gaussian_last_error())
+        let error = RuntimeError(String(cString: gaussian_last_error()))
         gaussian_view_destroy(view)
         self.view = nil
-        onError?(message)
+        onError?(error)
       default:
         break
       }
@@ -107,7 +107,7 @@ final class LayerRenderer: @unchecked Sendable {
   @discardableResult
   private func report(_ status: GaussianStatus) -> Bool {
     guard status != GaussianStatus_Ok else { return true }
-    onError?(String(cString: gaussian_last_error()))
+    onError?(RuntimeError(String(cString: gaussian_last_error())))
     return false
   }
 }

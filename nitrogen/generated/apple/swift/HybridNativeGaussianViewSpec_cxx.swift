@@ -154,12 +154,12 @@ public final class HybridNativeGaussianViewSpec_cxx {
     __implementation.onReady = onReady.map { $0 }
   }
 
-  public final func getOnError() -> (margelo.nitro.gaussianexpo.swift_bridge.Callback_void_swift__String)? {
+  public final func getOnError() -> (margelo.nitro.gaussianexpo.swift_bridge.Callback_void_std__exception_ptr)? {
     let value = __implementation.onError
     return value.map { $0.toCpp() }
   }
 
-  public final func setOnError(onError: (margelo.nitro.gaussianexpo.swift_bridge.Callback_void_swift__String)?) -> Void {
+  public final func setOnError(onError: (margelo.nitro.gaussianexpo.swift_bridge.Callback_void_std__exception_ptr)?) -> Void {
     __implementation.onError = onError.map { $0 }
   }
 

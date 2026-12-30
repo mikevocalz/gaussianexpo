@@ -13,7 +13,7 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdollar-in-identifier-extension"
 #pragma redefine_extname $sSo7margeloO5nitroO0031CallbackVoid_dCJJcaCjargEexqtbgVMa _nitro_GaussianExpo_metadata_Callback_void
-#pragma redefine_extname $sSo7margeloO5nitroO0071Callback__cxxLRef__cxxConstswiftStringVoid_ixBFqaCEaaBfgEqqbBJclakEjadgVMa _nitro_GaussianExpo_metadata_Callback_void_swift__String
+#pragma redefine_extname $sSo7margeloO5nitroO0076Callback__cxxLRef__cxxConststdexception_ptrVoid_dIGHsaHHaaBggEsnbBFdlakJkadgVMa _nitro_GaussianExpo_metadata_Callback_void_std__exception_ptr
 #pragma clang diagnostic pop
 // Private C++ implementation includes. Never import this umbrella from Swift.
 // Include Swift defined types. They define swift::Optional and swift::Array,
@@ -40,6 +40,5 @@
 #include <GaussianExpo/private/Vector3-Swift.hpp>
 #include <GaussianExpo/private/Camera-Swift.hpp>
 #include <NitroModules/Callback.hpp>
-#include <NitroModules/NitroModules-Swift-Cxx-Umbrella.hpp>
-#include <NitroModules/JSIConverter+SwiftString.hpp>
+#include <exception>
 #include <NitroModules/Result.hpp>

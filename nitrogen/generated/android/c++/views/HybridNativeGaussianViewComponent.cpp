@@ -25,7 +25,7 @@ namespace margelo::nitro::gaussianexpo::views {
     sceneId(nitro::ReactProp<jni::global_ref<JOptional<jni::JDouble>>>::fromRawValue("NativeGaussianView", "sceneId", rawProps, sourceProps.sceneId)),
     camera(nitro::ReactProp<jni::global_ref<JOptional<JCamera>>>::fromRawValue("NativeGaussianView", "camera", rawProps, sourceProps.camera)),
     onReady(nitro::ReactProp<jni::global_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void::JavaPart>>>>::fromRawValue("NativeGaussianView", "onReady", rawProps, sourceProps.onReady)),
-    onError(nitro::ReactProp<jni::global_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__string::JavaPart>>>>::fromRawValue("NativeGaussianView", "onError", rawProps, sourceProps.onError)),
+    onError(nitro::ReactProp<jni::global_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__exception_ptr::JavaPart>>>>::fromRawValue("NativeGaussianView", "onError", rawProps, sourceProps.onError)),
     hybridRef(nitro::ReactProp<std::optional<Callback<void(const std::shared_ptr<HybridObject>& /* ref */)>>>::fromRawValue("NativeGaussianView", "hybridRef", rawProps, sourceProps.hybridRef)) {
 #ifdef ANDROID
     nitro::RawPropsCompat::initializeDynamicProps(*this, sourceProps, rawProps, filterObjectKeys);

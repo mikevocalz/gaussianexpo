@@ -19,9 +19,10 @@
 #include <GaussianExpo/private/JCamera.hpp>
 #include <GaussianExpo/private/JCallback_void.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
-#include <GaussianExpo/private/JCallback_void_std__string.hpp>
-#include <NitroModules/JNIConverter+String.hpp>
-#include <NitroModules/JSIConverter+JString.hpp>
+#include <GaussianExpo/private/JCallback_void_std__exception_ptr.hpp>
+#include <exception>
+#include <NitroModules/JNIConverter+Error.hpp>
+#include <NitroModules/JSIConverter+JThrowable.hpp>
 
 namespace margelo::nitro::gaussianexpo {
 
@@ -73,8 +74,8 @@ namespace margelo::nitro::gaussianexpo {
     void setCamera(const jni::local_ref<JOptional<JCamera>>& camera);
     jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void::JavaPart>>> getOnReady();
     void setOnReady(const jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void::JavaPart>>>& onReady);
-    jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__string::JavaPart>>> getOnError();
-    void setOnError(const jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__string::JavaPart>>>& onError);
+    jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__exception_ptr::JavaPart>>> getOnError();
+    void setOnError(const jni::local_ref<JOptional<JCallback<margelo::nitro::gaussianexpo::JCallback_void_std__exception_ptr::JavaPart>>>& onError);
 
   public:
     // Methods

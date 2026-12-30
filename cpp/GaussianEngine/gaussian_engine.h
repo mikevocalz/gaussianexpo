@@ -12,7 +12,7 @@
 /**
  * Changes when the ABI does. Callers compare it with their header.
  */
-#define GAUSSIAN_ABI_VERSION 3
+#define GAUSSIAN_ABI_VERSION 4
 
 /**
  * File formats. Values outside this list are errors.
@@ -60,7 +60,8 @@
 #define GAUSSIAN_REGION_RIGHT_HAND 2
 
 /**
- * Result of a call.
+ * Result of a call. On failure, `gaussian_last_error` starts with the status code in brackets,
+ * for example `[E_FILE_INVALID] truncated file`.
  */
 typedef enum GaussianStatus {
   /**
@@ -68,9 +69,25 @@ typedef enum GaussianStatus {
    */
   GaussianStatus_Ok = 0,
   /**
-   * The call failed. See `gaussian_last_error`.
+   * `E_INVALID_ARGUMENT`: an argument was null, the wrong length, out of range or not finite.
    */
-  GaussianStatus_Error = 1,
+  GaussianStatus_InvalidArgument = 1,
+  /**
+   * `E_FILE_INVALID`: a splat or rig file could not be decoded.
+   */
+  GaussianStatus_FileInvalid = 2,
+  /**
+   * `E_RELEASED`: the scene or rig was already released.
+   */
+  GaussianStatus_Released = 3,
+  /**
+   * `E_GPU_LOST`: the GPU could not be opened or stopped working.
+   */
+  GaussianStatus_GpuLost = 4,
+  /**
+   * `E_INTERNAL`: the engine hit a bug. The message has the details.
+   */
+  GaussianStatus_Internal = 5,
 } GaussianStatus;
 
 /**

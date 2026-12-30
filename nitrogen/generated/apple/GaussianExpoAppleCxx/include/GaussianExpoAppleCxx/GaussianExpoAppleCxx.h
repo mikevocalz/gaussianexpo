@@ -17,7 +17,7 @@ namespace GaussianExpo { class Vector3; }
 // Forward declaration of `Camera` to properly resolve imports.
 namespace GaussianExpo { class Camera; }
 #include <NitroModules/Callback.hpp>
-namespace swift { class String; }
+#include <exception>
 #include <NitroModules/Result.hpp>
 #include <NitroModules/HybridObject.hpp>
 // Forward declaration of `HybridNativeGaussianViewSpecSwift` to properly resolve imports.
@@ -40,10 +40,8 @@ namespace margelo::nitro::gaussianexpo::swift_bridge {
   using Callback_void = Callback<void()>;
   Result<void, margelo::nitro::gaussianexpo::swift_bridge::ResultTag> callSync_Callback_void(const Callback_void& callback) noexcept;
   Callback_void create_Callback_void(std::function<Result<void, margelo::nitro::gaussianexpo::swift_bridge::ResultTag>()> closure);
-  using Callback_void_swift__String = Callback<void(const swift::String&)>;
-  Result<void, margelo::nitro::gaussianexpo::swift_bridge::ResultTag> callSync_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0) noexcept;
-  Promise<void> callAsync_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0);
-  void callAndForget_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0);
-  Callback_void_swift__String create_Callback_void_swift__String(std::function<Result<void, margelo::nitro::gaussianexpo::swift_bridge::ResultTag>(const void* NON_NULL param0)> closure);
+  using Callback_void_std__exception_ptr = Callback<void(const std::exception_ptr&)>;
+  Result<void, margelo::nitro::gaussianexpo::swift_bridge::ResultTag> callSync_Callback_void_std__exception_ptr(const Callback_void_std__exception_ptr& callback, const std::exception_ptr& param0) noexcept;
+  Callback_void_std__exception_ptr create_Callback_void_std__exception_ptr(std::function<Result<void, margelo::nitro::gaussianexpo::swift_bridge::ResultTag>(const std::exception_ptr& param0)> closure);
   using Result_void_ = Result<void*, margelo::nitro::gaussianexpo::swift_bridge::ResultTag>;
 } // namespace margelo::nitro::gaussianexpo::swift_bridge

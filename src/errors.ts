@@ -1,0 +1,38 @@
+const CODES = [
+  'E_INVALID_ARGUMENT',
+  'E_FILE_INVALID',
+  'E_RELEASED',
+  'E_GPU_LOST',
+  'E_INTERNAL',
+] as const;
+
+/**
+ * A stable code that starts every native error message, for example `[E_FILE_INVALID] truncated file`.
+ *
+ * - `E_INVALID_ARGUMENT`: a value was the wrong length, out of range or not finite.
+ * - `E_FILE_INVALID`: a splat or rig file could not be decoded.
+ * - `E_RELEASED`: the scene or rig was already released.
+ * - `E_GPU_LOST`: the GPU could not be opened or stopped working. The view stays blank.
+ * - `E_INTERNAL`: the engine hit a bug. Report the message.
+ */
+export type GaussianErrorCode = (typeof CODES)[number];
+
+const PATTERN = /\[(E_[A-Z_]+)\]/g;
+
+/**
+ * Reads the {@link GaussianErrorCode} from an error thrown by GaussianExpo or passed to `onError`.
+ *
+ * Nitro may put the method name before the native message, so the code is found anywhere in it.
+ * When one message wraps another, the first known code wins.
+ *
+ * @returns The code, or `undefined` if `error` has no message or no known code.
+ */
+export function getGaussianErrorCode(error: unknown): GaussianErrorCode | undefined {
+  if (typeof error !== 'object' || error === null || !('message' in error)) return undefined;
+  const { message } = error;
+  if (typeof message !== 'string') return undefined;
+  for (const [, code] of message.matchAll(PATTERN)) {
+    if ((CODES as readonly string[]).includes(code!)) return code as GaussianErrorCode;
+  }
+  return undefined;
+}

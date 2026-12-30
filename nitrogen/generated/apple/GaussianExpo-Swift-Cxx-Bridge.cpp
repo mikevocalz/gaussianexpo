@@ -7,9 +7,7 @@
 #include <GaussianExpo/private/GaussianExpo-Swift-Cxx-Umbrella.hpp>
 #include <GaussianExpo/private/HybridNativeGaussianViewSpecSwift.hpp>
 #include <NitroModules/Callback.hpp>
-#include <NitroModules/NitroModules-Swift-Cxx-Umbrella.hpp>
-#include <NitroModules/JSIConverter+SwiftString.hpp>
-#include <NitroModules/SwiftResult.hpp>
+#include <exception>
 
 namespace margelo::nitro::gaussianexpo::swift_bridge {
   std__shared_ptr_margelo__nitro__gaussianexpo__HybridNativeGaussianViewSpec_ create_std__shared_ptr_margelo__nitro__gaussianexpo__HybridNativeGaussianViewSpec_(void* NON_NULL pointer) {
@@ -40,28 +38,18 @@ namespace margelo::nitro::gaussianexpo::swift_bridge {
     });
   }
 
-  Result<void, margelo::nitro::gaussianexpo::swift_bridge::ResultTag> callSync_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0) noexcept {
+  Result<void, margelo::nitro::gaussianexpo::swift_bridge::ResultTag> callSync_Callback_void_std__exception_ptr(const Callback_void_std__exception_ptr& callback, const std::exception_ptr& param0) noexcept {
     try {
-      callback.callSync(NitroModules::copySwiftValue<swift::String>(param0));
+      callback.callSync(param0);
       return Result<void, margelo::nitro::gaussianexpo::swift_bridge::ResultTag>::withValue();
     } catch (...) {
       return Result<void, margelo::nitro::gaussianexpo::swift_bridge::ResultTag>::withError(std::current_exception());
     }
   }
 
-  Promise<void> callAsync_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0) {
-    return callback.callAsync(NitroModules::copySwiftValue<swift::String>(param0));
-  }
-
-  void callAndForget_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0) {
-    callback.callAndForget(NitroModules::copySwiftValue<swift::String>(param0));
-  }
-
-  Callback_void_swift__String create_Callback_void_swift__String(std::function<Result<void, margelo::nitro::gaussianexpo::swift_bridge::ResultTag>(const void* NON_NULL param0)> closure) {
-    return Callback_void_swift__String::make([closure = std::move(closure)](const swift::String& param0) -> void {
-      auto __result = borrowSwiftValue(param0, [&](const void* param0) {
-        return closure(param0);
-      });
+  Callback_void_std__exception_ptr create_Callback_void_std__exception_ptr(std::function<Result<void, margelo::nitro::gaussianexpo::swift_bridge::ResultTag>(const std::exception_ptr& param0)> closure) {
+    return Callback_void_std__exception_ptr::make([closure = std::move(closure)](const std::exception_ptr& param0) -> void {
+      auto __result = closure(param0);
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

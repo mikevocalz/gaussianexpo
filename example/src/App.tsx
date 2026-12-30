@@ -38,7 +38,7 @@ function Demo() {
         scene={persona?.scene}
         camera={CAMERA}
         onReady={setDrawn}
-        onError={fail}
+        onError={(error) => fail(error.message)}
       />
       <Pressable
         accessibilityRole="button"

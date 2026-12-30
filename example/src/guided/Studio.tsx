@@ -29,7 +29,7 @@ function Preview() {
         style={{ height: 350 }}
         scene={preview?.scene}
         onReady={() => set({ ready: true })}
-        onError={(error) => set({ error, ready: false })}
+        onError={(error) => set({ error: error.message, ready: false })}
       />
       {review.map((line, i) => (
         <View key={line} style={s.row}>

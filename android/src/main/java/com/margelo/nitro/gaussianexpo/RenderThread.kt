@@ -9,7 +9,7 @@ import android.view.Surface
 /** Draws one view on its own thread, so sorting and uploading splats never block the UI. */
 internal class RenderThread(
   private val onReady: () -> Unit,
-  private val onError: (String) -> Unit,
+  private val onError: (Throwable) -> Unit,
 ) {
   private val thread = HandlerThread("GaussianView").apply { start() }
   private val handler = Handler(thread.looper)
@@ -97,7 +97,7 @@ internal class RenderThread(
       }
     } catch (error: IllegalStateException) {
       closeView()
-      onError(error.message.orEmpty())
+      onError(error)
     }
     schedule()
   }
@@ -111,7 +111,7 @@ internal class RenderThread(
     try {
       block()
     } catch (error: IllegalStateException) {
-      onError(error.message.orEmpty())
+      onError(error)
     }
   }
 }

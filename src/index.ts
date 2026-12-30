@@ -1,5 +1,6 @@
 import 'react-native-nitro-modules';
 
+export { getGaussianErrorCode, type GaussianErrorCode } from './errors';
 export { GaussianView, type GaussianViewProps } from './GaussianView';
 export { GaussianScene } from './specs/GaussianScene.nitro';
 export type { Alignment } from './specs/types/Alignment';

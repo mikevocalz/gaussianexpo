@@ -1,6 +1,6 @@
 # Ava256 research integration
 
-Status: proposed; no dataset, trained weights, or implementation qualification is included in this document. Coordinate with integration PR #13 and reuse its persona exporter, material evidence and close-up acceptance tools instead of duplicating them.
+Status: proposed; no dataset, trained weights, or implementation qualification is included in this document. Reuse the persona exporter, material evidence and close-up acceptance tools that merged in #13 (`5c9fa19`) instead of duplicating them.
 
 ## Sources and boundaries
 - https://huggingface.co/datasets/myned-ai/Ava256-FLAME-GNM
@@ -24,6 +24,6 @@ Ava256 derivatives are CC BY-NC 4.0; verify all upstream terms, consent and inte
 - Synthetic loader tests cover mismatched frames, invalid cameras, missing labels, suspect frames and nonfinite geometry.
 - Retargeting tests use pinned model topology and report correspondence and expression errors; no silent fallback.
 - Compare baseline and new pipeline on identical holdouts; establish thresholds before evaluation.
-- Reuse #13 integration tests and #7 close-up evidence matrix; add per-region regression cases.
+- Reuse the integration tests from #13 and the close-up evidence matrix from #7, both on `main`; add per-region regression cases.
 - Record actual device and private likeness results separately from synthetic checks. No completion claim until implementation, tests and evidence exist.
 - Consult repository agent instructions and available Margelo native/API, React Native, Expo, Rust, Blender and XR skills before implementation; record actual resources used, not assumed availability.

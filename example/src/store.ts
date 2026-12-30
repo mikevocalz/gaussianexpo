@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { release } from './orDispose';
 import { animatePersona, loadPersona, type Persona } from './persona';
+import { explain } from './ui/copy';
 
 interface ExampleState {
   persona?: Persona;
@@ -9,7 +10,7 @@ interface ExampleState {
   areHandsVisible: boolean;
   start: () => () => void;
   setDrawn: () => void;
-  fail: (message: string) => void;
+  fail: (error: unknown) => void;
   toggleHands: () => void;
 }
 
@@ -26,7 +27,7 @@ export const useExample = create<ExampleState>()((set, get) => ({
         set({ persona });
         stopAnimation = animatePersona(persona, () => release(persona));
       })
-      .catch((error: unknown) => get().fail(error instanceof Error ? error.message : String(error)));
+      .catch(get().fail);
     return () => {
       isStopped = true;
       const { persona } = get();
@@ -37,10 +38,7 @@ export const useExample = create<ExampleState>()((set, get) => ({
   },
 
   setDrawn: () => set({ isDrawn: true }),
-  fail: (error) => {
-    console.error(error);
-    set({ error });
-  },
+  fail: (error) => set({ error: explain(error, "The persona couldn't load. Close the app and open it again.") }),
 
   toggleHands: () => {
     const { persona, areHandsVisible } = get();

@@ -19,6 +19,7 @@
 - Add an optional [cloud reconstruction worker](docs/CLOUD_RECONSTRUCTION.md) with approved-only bundle delivery for spatial clients.
 
 ### Changed
+- The example app shares one set of design tokens and one button, never shows raw error text, asks for upload consent on its own screen with an equal way to decline, names the upload and fit stages, shows a failed fit with one retry, and announces busy states to screen readers. See the [UX record](docs/ux/README.md). The example's `npm test` runs its tests in CI.
 
 - **Breaking:** `GnmRig.setExpression`, `setRotations` and `setTranslation` are replaced by `GnmRig.commitFrame({ expression?, rotations?, translation? })`. It stores every field under one lock, so a rendered frame can no longer pair a new expression with an old pose. Omitted fields keep their last value. The C ABI swaps `gaussian_rig_set_expression`, `gaussian_rig_set_rotations` and `gaussian_rig_set_translation` for `gaussian_rig_commit_frame`, and `GAUSSIAN_ABI_VERSION` is now 3.
 - **Breaking:** `GaussianView`'s `onError` now receives an `Error` instead of a string. Every native error message starts with a stable code (`[E_INVALID_ARGUMENT]`, `[E_FILE_INVALID]`, `[E_RELEASED]`, `[E_GPU_LOST]` or `[E_INTERNAL]`), and the new `getGaussianErrorCode(error)` reads it. In the C ABI, `GaussianStatus::Error` is replaced by one status per code, and `GAUSSIAN_ABI_VERSION` is now 4.

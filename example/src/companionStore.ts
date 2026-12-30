@@ -2,6 +2,7 @@ import { orDispose, release } from "./orDispose";
 import { RAISED_HANDS } from "./persona";
 import { GaussianScene, GnmRig } from 'gaussianexpo';
 import { create } from 'zustand';
+import { explain, HttpError, Shown } from './ui/copy';
 
 export const origin = process.env.EXPO_PUBLIC_PERSONA_ORIGIN?.replace(/\/$/, '');
 export const configured = !!origin && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin);
@@ -11,11 +12,11 @@ let active: AbortController | undefined;
 
 async function request(path: string, signal: AbortSignal, method = 'GET') {
   const token = useCompanion.getState().token;
-  if (!configured || !token) throw new Error('Enter the receiver key');
+  if (!configured || !token) throw new Shown('Enter your receiver key.');
   const response = await fetch(origin + '/personas' + path, {
     method, signal, redirect: 'error', headers: { Authorization: 'Bearer ' + token },
   });
-  if (!response.ok) throw new Error('Receiver returned ' + response.status);
+  if (!response.ok) throw new HttpError(response.status);
   return response;
 }
 
@@ -98,7 +99,7 @@ export async function connect(id?: string, remove = false) {
   active = new AbortController();
   const { signal } = active;
   const timer = setTimeout(() => { if (serial === generation) active?.abort(); }, 120000);
-  useCompanion.setState({ busy: true, message: id && !remove ? 'Loading 3D capture…' : 'Connecting…', confirming: undefined });
+  useCompanion.setState({ busy: true, message: id && !remove ? 'Opening persona…' : remove ? 'Deleting…' : 'Connecting…', confirming: undefined });
   try {
     if (id && !idPattern.test(id)) throw new Error('Invalid ID');
     if (id && !remove) {
@@ -116,10 +117,12 @@ export async function connect(id?: string, remove = false) {
       if (!Array.isArray(ids) || !ids.every(s => typeof s === 'string' && idPattern.test(s))) {
         throw new Error('Invalid persona list');
       }
-      if (serial === generation) useCompanion.setState({ ids, message: ids.length ? '' : 'No saved captures yet' });
+      if (serial === generation) useCompanion.setState({ ids, message: ids.length ? '' : 'No saved personas yet.' });
     }
   } catch (e) {
-    if (serial === generation) useCompanion.setState({ message: String(e) });
+    const fallback = id && !remove ? "This persona couldn't be opened. Create it again."
+      : remove ? "Couldn't delete this persona. Try again." : "Couldn't connect. Check your key and try again.";
+    if (serial === generation) useCompanion.setState({ message: explain(e, fallback) });
   } finally {
     clearTimeout(timer);
     if (serial === generation) useCompanion.setState({ busy: false });

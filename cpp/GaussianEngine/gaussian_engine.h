@@ -12,7 +12,7 @@
 /**
  * Changes when the ABI does. Callers compare it with their header.
  */
-#define GAUSSIAN_ABI_VERSION 4
+#define GAUSSIAN_ABI_VERSION 5
 
 /**
  * File formats. Values outside this list are errors.
@@ -103,13 +103,18 @@ typedef enum GaussianFrame {
    */
   GaussianFrame_Unchanged = 1,
   /**
-   * No drawable was ready. Call again on the next frame.
+   * No drawable was ready, or the GPU was just recreated. Call again on the next frame.
    */
   GaussianFrame_Skipped = 2,
   /**
-   * The GPU failed. Destroy the view and create it again.
+   * The GPU failed twice in a row. Report `gaussian_last_error` (`E_GPU_LOST`) once. The view
+   * then returns `Stopped` until `gaussian_view_set_scene` is called.
    */
   GaussianFrame_Failed = 3,
+  /**
+   * Nothing is drawn after a failure. Keep calling; it costs nothing.
+   */
+  GaussianFrame_Stopped = 4,
 } GaussianFrame;
 
 /**

@@ -96,7 +96,7 @@ internal class RenderThread(
         onReady()
       }
     } catch (error: IllegalStateException) {
-      closeView()
+      // The engine has already tried a new surface. It stays blank until the scene changes.
       onError(error)
     }
     schedule()

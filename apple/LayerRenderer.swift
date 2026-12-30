@@ -10,7 +10,8 @@ final class LayerRenderer: @unchecked Sendable {
   private let queue = DispatchQueue(label: "com.gaussianexpo.renderer", qos: .userInteractive)
   private let isDrawing = OSAllocatedUnfairLock(initialState: false)
 
-  /// Nil if the GPU could not be opened or has failed. Every engine call is then skipped.
+  /// Nil if the GPU could not be opened. Every engine call is then skipped. The engine recovers
+  /// from later GPU failures itself.
   private var view: OpaquePointer?
   /// Kept until JavaScript has set `onError`.
   private var creationError: RuntimeError?
@@ -77,10 +78,7 @@ final class LayerRenderer: @unchecked Sendable {
         awaitsFirstFrame = false
         onReady?()
       case GaussianFrame_Failed:
-        let error = RuntimeError(String(cString: gaussian_last_error()))
-        gaussian_view_destroy(view)
-        self.view = nil
-        onError?(error)
+        onError?(RuntimeError(String(cString: gaussian_last_error())))
       default:
         break
       }

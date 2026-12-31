@@ -1,13 +1,17 @@
 //! Times the per-frame work of a bound persona at the bundle policy's splat budgets.
 //!
-//! `GNM_PACK=example/assets/persona.gnmpack cargo bench -p gaussian-gnm --bench budgets`
+//! `npm run bench`, or `cargo bench -p gaussian-gnm --bench budgets`
 //!
-//! `npm run gnm:fetch` writes that pack. Splats are spread over the persona's rest surface, so
-//! binding and placement see the same mesh as a real avatar.
+//! Reads the pack `npm run gnm:fetch` writes, or the one `GNM_PACK` names. Relative paths start at
+//! the repository root, because Cargo runs benches from the crate's directory.
+//!
+//! Splats are spread over the persona's rest surface, so binding and placement see the same mesh as
+//! a real avatar.
 
 use std::{
     env, fs,
     hint::black_box,
+    path::Path,
     process::ExitCode,
     time::{Duration, Instant},
 };
@@ -83,17 +87,16 @@ fn cloud(model: &GnmModel, rest: &[Vec3], count: usize) -> GaussianCloud {
 }
 
 fn main() -> ExitCode {
-    let Ok(path) = env::var("GNM_PACK") else {
-        eprintln!("set GNM_PACK to a .gnmpack file, such as the one `npm run gnm:fetch` writes");
-        return ExitCode::FAILURE;
-    };
+    let pack = env::var_os("GNM_PACK").unwrap_or_else(|| "example/assets/persona.gnmpack".into());
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(pack);
     let model = match fs::read(&path)
         .map_err(|e| e.to_string())
         .and_then(|b| GnmModel::from_pack(&b).map_err(|e| e.to_string()))
     {
         Ok(model) => model,
         Err(error) => {
-            eprintln!("cannot load {path}: {error}");
+            eprintln!("cannot load {}: {error}", path.display());
+            eprintln!("run `npm run gnm:fetch`, or set GNM_PACK to a .gnmpack file");
             return ExitCode::FAILURE;
         }
     };

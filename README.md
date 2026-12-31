@@ -129,7 +129,7 @@ GaussianExpo source is [MIT](LICENSE). GNM and its model weights are Google's wo
 
 ## Create and review a Body v4 persona
 
-Build the example with its sample assets, configure the [private receiver](tools/persona/README.md) and set EXPO_PUBLIC_PERSONA_ORIGIN to its trusted HTTPS origin before starting Metro. Leave it unset to run the bundled mannequin. Connect with your receiver key, choose Create from photos and select JPEGs from Files. Check the review image before saving. Only saved captures can be opened in 3D. Disconnect clears the credential and selection in memory.
+Build the example with its sample assets, configure the [private receiver](tools/persona/README.md) and set EXPO_PUBLIC_PERSONA_ORIGIN to its trusted HTTPS origin before starting Metro. Leave it unset to run the bundled mannequin. Connect with your receiver key, choose Create from photos, select JPEGs from Files and answer Gender, which picks male or female hands toned to your own skin. Check the review image before saving. Only saved captures can be opened in 3D. Disconnect clears the credential and selection in memory.
 
 The example cycles between fitted expressions and six OpenXR-derived targets, including a blink, a smile, speech poses and tongue extension. The head, eyes and finger movements are scripted through `rig.commitFrame`. Template hands are hidden by default.
 

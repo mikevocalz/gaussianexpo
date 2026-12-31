@@ -16,7 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 STEPS = ['front', 'turn_left', 'turn_right', 'smile_closed', 'smile_teeth', 'brow_raise', 'eyes_closed']
-FILES = {'preview.png', 'persona.splat', 'persona.gnmpack', 'expressions.json'}
+FILES = {'preview.png', 'persona.splat', 'persona.gnmpack', 'expressions.json', 'hand-rig.bin', 'hand-rig.json'}
+GENDERS = ('male', 'female')
 MAX_BYTES = 64 * 1024 * 1024
 
 
@@ -34,7 +35,9 @@ def unpack(content_type, data):
     manifest = json.loads(fields.pop('manifest'))
     steps = manifest['steps']
     epoch = manifest['epoch']
+    gender = manifest['gender']
     if (manifest['version'] != 1 or manifest['source'] != 'companion_phone'
+            or type(gender) is not str or gender not in GENDERS
             or type(epoch) is not int or epoch < 0 or steps[:3] != STEPS[:3]
             or steps != [s for s in STEPS if s in steps]
             or [v['stepId'] for v in manifest['samples']] != steps
@@ -43,7 +46,7 @@ def unpack(content_type, data):
     photos = [fields['sample_' + step] for step in steps]
     if not all(photos):
         raise ValueError()
-    return epoch, steps, photos
+    return epoch, steps, photos, gender
 
 
 def publish(folder, info):
@@ -52,9 +55,9 @@ def publish(folder, info):
     tmp.replace(folder / 'status.json')
 
 
-def fit(images, folder):
+def fit(images, folder, gender):
     from export_persona import export_persona
-    export_persona(images, folder)
+    export_persona(images, folder, gender=gender)
 
 
 class Jobs:
@@ -71,20 +74,20 @@ class Jobs:
                 if status.exists() and json.loads(status.read_text()).get('state') in ('processing', 'review', 'failed'):
                     shutil.rmtree(path)
 
-    def submit(self, steps, photos):
+    def submit(self, steps, photos, gender):
         if not self.busy.acquire(False):
             return None
         folder = self.root / uuid.uuid4().hex
         try:
             folder.mkdir(mode=0o700)
             publish(folder, dict(state='processing'))
-            threading.Thread(target=self.run, args=(folder, steps, photos), daemon=True).start()
+            threading.Thread(target=self.run, args=(folder, steps, photos, gender), daemon=True).start()
             return folder.name
         except Exception:
             self.busy.release()
             raise
 
-    def run(self, folder, steps, photos):
+    def run(self, folder, steps, photos, gender):
         try:
             with tempfile.TemporaryDirectory(dir=folder) as scratch:
                 images = []
@@ -92,11 +95,11 @@ class Jobs:
                     path = Path(scratch) / (name + '.jpg')
                     path.write_bytes(photo)
                     images.append(path)
-                self.exporter(images, folder)
+                self.exporter(images, folder, gender)
                 if any(not 0 < (folder / f).stat().st_size <= MAX_BYTES for f in FILES):
                     raise ValueError()
             from controls import PRESETS
-            info = dict(state='review', model='gnm-body-v4.0', steps=steps + list(PRESETS))
+            info = dict(state='review', model='gnm-body-v4.0', steps=steps + list(PRESETS), gender=gender)
         except (Exception, SystemExit):
             for f in FILES:
                 (folder / f).unlink(missing_ok=True)
@@ -161,8 +164,8 @@ class Handler(BaseHTTPRequestHandler):
         jobs = self.server.jobs
         try:
             if self.path == '/capture' and self.command == 'POST':
-                epoch, steps, photos = unpack(self.headers.get('Content-Type', ''), self.body(MAX_BYTES))
-                key = jobs.submit(steps, photos)
+                epoch, steps, photos, gender = unpack(self.headers.get('Content-Type', ''), self.body(MAX_BYTES))
+                key = jobs.submit(steps, photos, gender)
                 if not key:
                     return self.reply(409, dict(error='busy'))
                 return self.reply(202, dict(acknowledgement=key, epoch=epoch))
@@ -190,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         shutil.rmtree(folder)
                     return self.reply(200, dict(state='deleted'))
-                if edit and file == 'save' and info['state'] in ('review', 'saved'):
+                if edit and file == 'save' and info['state'] in ('review', 'saved') and info.get('gender') in GENDERS:
                     info.update(state='saved', appearance=edit)
                     publish(folder, info)
                     return self.reply(200, info)
@@ -202,7 +205,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(404, {})
                 stream = (folder / file).open('rb')
             with stream:
-                mime = {'preview.png': 'image/png', 'expressions.json': 'application/json'}
+                mime = {'preview.png': 'image/png', 'expressions.json': 'application/json',
+                        'hand-rig.json': 'application/json'}
                 self.headers_for(200, mime.get(file, 'application/octet-stream'), os.fstat(stream.fileno()).st_size)
                 shutil.copyfileobj(stream, self.wfile)
         except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):

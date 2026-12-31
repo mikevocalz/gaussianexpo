@@ -42,7 +42,8 @@ the same private job directory; the Avatar Bundle itself is unchanged. The hand
 colour comes from this person's own capture: the median colour of the
 photographed forehead and cheek samples (the GNM forehead and cheek regions,
 excluding filled-in and hand samples). Albedo is solved per channel so the hand,
-lit by the rig's own shading, averages to that skin colour. The template keeps
+lit by the rig's own shading (applied in linear light: albedo decoded from
+sRGB, shaded, re-encoded), averages in linear light to that skin colour. The template keeps
 only its relative texture: luminance variation at 85% contrast and chroma
 variation at 50%. Nothing is pulled toward a default tone. The male and female
 rigs use the ambient, key and occlusion chosen from their reviewed renders;

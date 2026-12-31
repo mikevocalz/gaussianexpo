@@ -6,7 +6,8 @@ hand-rig.bin, little endian, read by the splat pass's skinned hands:
   count x { f32 position[3] (mm, wrist at origin, fingers +Y), f32 normal[3],
             f32 albedo[3], f32 ao, f32 fade, f32 armBlend, u8 bone[4] (255 none), f32 weight[4] }
   u32 body splat count (0)
-The renderer shades each splat as albedo * (ambient + key*max(0, n.KEY) + .06*n.z) * (1 - occlusion*ao).
+The renderer decodes albedo from sRGB, multiplies it by
+(ambient + key*max(0, n.KEY) + .06*n.z) * (1 - occlusion*ao) in linear light and re-encodes to sRGB.
 """
 import hashlib
 import json
@@ -28,6 +29,7 @@ JOINTS = 22
 BONES = 20
 KEY = np.array([-.5, .63, .59])
 LUMA = np.array([.25, .63, .12])
+GAMMA = 2.2
 FACE_REGIONS = ('forehead_region', 'left_cheek_region', 'right_cheek_region')
 SPLATS = 45000
 RECORD = np.dtype([('p', '<f4', 3), ('n', '<f4', 3), ('c', '<f4', 3), ('ao', '<f4'), ('fade', '<f4'),
@@ -83,17 +85,23 @@ def shade(normals, ao, shading):
     return (ambient + key * light + .06 * normals[:, 2]) * (1 - occlusion * ao)
 
 
+def lit(albedo, normals, ao, shading):
+    """sRGB colour the renderer shows for sRGB albedo, shaded in linear light."""
+    return (albedo ** GAMMA * shade(normals, ao, shading)[:, None]) ** (1 / GAMMA)
+
+
 def tone(colors, normals, ao, fade, skin, shading):
     """Carry the template's relative texture onto the measured skin colour.
 
-    Albedo is solved per channel so the rig-lit hand averages to the face skin.
+    Albedo is solved per channel so the rig-lit hand, averaged in linear light,
+    equals the face skin.
     """
     lum = colors @ LUMA
     rel = lum / lum.mean()
     chroma = colors / colors.mean(axis=0) / rel[:, None]
     texture = (1 + .85 * (rel[:, None] - 1)) * (1 + .5 * (chroma - 1))
-    lit = texture * shade(normals, ao, shading)[:, None]
-    base = (np.asarray(skin, float) / 255) / np.average(lit, axis=0, weights=fade)
+    linear = texture ** GAMMA * shade(normals, ao, shading)[:, None]
+    base = (np.asarray(skin, float) / 255) / np.average(linear, axis=0, weights=fade) ** (1 / GAMMA)
     return (base * texture).astype('f4')
 
 

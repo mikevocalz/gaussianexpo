@@ -37,8 +37,8 @@ def read(folder):
 
 
 def lit_mean(records, shading):
-    lit = records['c'] * hands.shade(records['n'].astype(float), records['ao'], shading)[:, None]
-    return np.average(lit, axis=0, weights=records['fade'])
+    shown = hands.lit(records['c'].astype(float), records['n'].astype(float), records['ao'], shading)
+    return np.average(shown ** hands.GAMMA, axis=0, weights=records['fade']) ** (1 / hands.GAMMA)
 
 
 class HandRigTest(unittest.TestCase):

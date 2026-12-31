@@ -1,6 +1,6 @@
 {
   "name": "gaussianexpo",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.1",
   "description": "Native Gaussian splat personas for React Native: a Rust engine with Nitro v1 bindings",
   "license": "MIT",
   "author": "Mike Allen (https://github.com/mikevocalz)",

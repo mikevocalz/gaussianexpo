@@ -67,9 +67,15 @@ The simulator and emulator results do not qualify physical devices or establish 
 
 ## Consuming from another app
 
-The supported starting point is this checkout and its example. A Git URL install does not build the Rust engine. To prepare a local package, build the Apple XCFramework and **all four** Android static libraries, put them in the same source checkout, then run `npm pack` from the root. The prepack check rejects missing native artifacts; it does not verify your app's native build.
+GaussianExpo is not on npm. Each version tag publishes a GitHub prerelease with a prebuilt package: the Apple XCFramework and all four Android static libraries, built from the tagged commit by the [release workflow](../.github/workflows/release.yml). Install it by URL and pin the version:
 
-Use the [example's pinned dependencies](../example/package.json) and native build configuration as the reference. Install the resulting tarball into the consuming app, match the Nitro pins, and rebuild the native app. Transfer only native libraries built from the same source revision. This is not a public npm installation or evidence that a separate consumer app has been qualified.
+```sh
+npm install https://github.com/mikevocalz/gaussianexpo/releases/download/v0.1.0-alpha.1/gaussianexpo-0.1.0-alpha.1.tgz
+```
+
+The release also carries the tarball's SHA-256. Match the [example's pinned dependencies](../example/package.json), especially the Nitro pins, and rebuild the native app. A Git URL install does not work: it does not build the Rust engine.
+
+To package a local checkout instead, build the Apple XCFramework and **all four** Android static libraries in that checkout, then run `npm pack` from the root. The prepack check rejects missing native libraries. It does not verify your app's native build.
 
 ## Android Folly workaround
 

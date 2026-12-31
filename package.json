@@ -47,7 +47,7 @@
     "prepack": "npm run build && scripts/check-package.sh",
     "test:rust": "cargo test --workspace",
     "test:js": "npm run build && node --test tests/*.mjs && npm test --workspaces",
-    "bench": "GNM_PACK=${GNM_PACK:-example/assets/persona.gnmpack} cargo bench -p gaussian-gnm --bench budgets",
+    "bench": "cargo bench -p gaussian-gnm --bench budgets",
     "check:api": "node scripts/check-api.mjs"
   },
   "peerDependencies": {

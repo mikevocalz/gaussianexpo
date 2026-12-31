@@ -12,6 +12,11 @@ from PIL import Image
 from scipy.spatial.transform import Rotation
 from scipy.spatial import cKDTree
 
+if __package__:
+    from . import skin_refinement
+else:
+    import skin_refinement
+
 
 OPENXR = """
 brow_lowerer_l brow_lowerer_r cheek_puff_l cheek_puff_r cheek_raiser_l cheek_raiser_r
@@ -190,7 +195,25 @@ def encode(cloud):
     return header.encode()+ply.tobytes(),raw.tobytes()
 
 
-def build(path,dest,budget=150000,groom=None,hair_rgb=None):
+def refine_skin(head,cloud,skin_rows,skin):
+    """Run Stage A skin refinement on the sampled cloud. Only RGB of skin samples changes."""
+    model=skin["model"]
+    ids=skin_refinement.studio_vertex_ids(model,head.tri)
+    candidates=np.zeros(len(cloud),bool)
+    candidates[:skin_rows]=True
+    labels=skin_refinement.label_splats(cloud[:,:3],head.v,head.tri,ids,model,candidates)
+    result=skin_refinement.refine(cloud[:,3:6]*255,labels,skin.get("references"),skin.get("settings"))
+    refined=cloud.copy()
+    refined[result.changed,3:6]=result.rgb[result.changed]/255
+    report=dict(result.report)
+    if report["applied"]:
+        coefficient=lambda rgb:((rgb-.5)/.2820947918).astype("<f4")
+        report["splats"]=int(np.any(coefficient(refined[:,3:6])!=coefficient(cloud[:,3:6]),axis=1).sum())
+    return refined,report
+
+
+def build(path,dest,budget=150000,groom=None,hair_rgb=None,skin=None):
+    """skin is None or dict(model=GNM Head v4 archive, settings=overrides, references=RGB)."""
     require(1024<=budget<=400000,"budget must be 1024..400000")
     head=Head(path)
     packed=head.pack()
@@ -210,7 +233,12 @@ def build(path,dest,budget=150000,groom=None,hair_rgb=None):
         layers.append(sample(parts[2],hair,rng,None))
     if beard:
         layers.append(sample(parts[3],beard,rng,None))
-    ply,plain=encode(np.vstack(layers))
+    cloud=np.vstack(layers)
+    provenance="GNM Head v4 OpenXR 68. Baked surface color. No learned residual."
+    if skin is not None:
+        cloud,report=refine_skin(head,cloud,len(layers[0]),skin)
+        provenance=skin_refinement.provenance(provenance,report)
+    ply,plain=encode(cloud)
     dest=Path(dest)
     require(not dest.exists(),"choose a fresh output directory")
     with TemporaryDirectory(dir=dest.parent) as tmp:
@@ -221,7 +249,7 @@ def build(path,dest,budget=150000,groom=None,hair_rgb=None):
             (bundle/name).write_bytes(data)
             return dict(bytes=len(data),sha256=hashlib.sha256(data).hexdigest())
         manifest=dict(version=1,source="prebuilt",format="ply",upAxis="y-up",shDegree=1,
-                      splatCount=budget,provenance="GNM Head v4 OpenXR 68. Baked surface color. No learned residual.",
+                      splatCount=budget,provenance=provenance,
                       rig=emit("rig.gnmpack",packed),splats=emit("splats.ply",ply),
                       alignment=dict(scale=1,rotation=dict(x=0,y=0,z=0,w=1),translation=dict(x=0,y=0,z=0)),
                       targets=dict(visionOS27=dict(backend="realitykit",splatBudget=150000,shDegree=1,bufferPadding=256),
@@ -240,5 +268,10 @@ if __name__=="__main__":
     parser.add_argument("--budget",type=int,default=150000)
     parser.add_argument("--groom",type=Path)
     parser.add_argument("--hair-rgb",nargs=3,type=float)
+    parser.add_argument("--models",type=Path,help="GNM v4_0 directory. Enables skin refinement")
+    parser.add_argument("--skin-refinement",default="{}",help="JSON object of skinRefinement settings")
     args=parser.parse_args()
-    build(args.head,args.output,args.budget,args.groom,args.hair_rgb)
+    settings=json.loads(args.skin_refinement)
+    skin_refinement.settings(settings)
+    skin=dict(model=skin_refinement.load_model(args.models),settings=settings) if args.models else None
+    build(args.head,args.output,args.budget,args.groom,args.hair_rgb,skin)

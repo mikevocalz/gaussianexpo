@@ -81,6 +81,30 @@ class BinaryScene:
             f.write(self.data)
 
 
+def skin_faces(model):
+    """Faces that carry the photographic atlas. The oral cavity is split away from skin."""
+    tri = model["triangles"]
+    groups = dict(zip(model["vertex_group_names"], model["vertex_groups"]))
+    return (groups["skin"][tri].min(1) > 0.5) & ~(groups["mouth_sock"][tri].mean(1) > 0.55)
+
+
+def primitive_vertices(model, mask, textured):
+    """Model vertex index per primitive vertex, the primitive's triangle indices and UVs.
+
+    Textured vertices are unique per model vertex and UV, so UV seams duplicate them.
+    """
+    selected = model["triangles"][mask]
+    if textured:
+        uv = model["triangle_uvs"][mask].reshape(-1, 2)
+        key = np.column_stack((selected.ravel(), uv))
+        unique, index = np.unique(key, axis=0, return_inverse=True)
+        tex = unique[:, 1:].copy()
+        tex[:, 1] = 1 - tex[:, 1]
+        return unique[:, 0].astype(int), index.reshape(-1), tex
+    ids, index = np.unique(selected.ravel(), return_inverse=True)
+    return ids, index.reshape(-1), None
+
+
 def export(path, vertices, joints, model, atlas, skin_faces, colors, animation=None):
     scene = BinaryScene()
     d = scene.doc
@@ -129,19 +153,12 @@ def export(path, vertices, joints, model, atlas, skin_faces, colors, animation=N
     basis = model["expression_basis"]
     dn = np.array([normals(vertices + delta, tri) - base_n for delta in basis])
     for textured, mask in [(True, skin_faces), (False, ~skin_faces)]:
-        selected = tri[mask]
         pbr = dict(metallicFactor=0, roughnessFactor=0.72 if textured else 0.39)
+        ids, index, tex = primitive_vertices(model, mask, textured)
         if textured:
-            uv = model["triangle_uvs"][mask].reshape(-1, 2)
-            key = np.column_stack((selected.ravel(), uv))
-            unique, index = np.unique(key, axis=0, return_inverse=True)
-            ids = unique[:, 0].astype(int)
-            tex = unique[:, 1:].copy()
-            tex[:, 1] = 1 - tex[:, 1]
             attrs = {"TEXCOORD_0": scene.acc(tex, "VEC2")}
             pbr["baseColorTexture"] = dict(index=0)
         else:
-            ids, index = np.unique(selected.ravel(), return_inverse=True)
             attrs = {"COLOR_0": scene.acc(np.clip(colors[ids], 0, 1) ** 2.2)}
         if len(ids) >= 65535:
             raise ValueError("Vertex index overflow")

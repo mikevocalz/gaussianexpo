@@ -66,6 +66,13 @@ fit defines identity. Extra views contribute color through their own depth tests
 and a height mask. Remaining gaps use nearby observed surface colors. This is an
 estimate, especially behind the ears and at the back of the scalp.
 
+## Skin refinement
+
+`reconstruct_head.py` runs the [skin refinement](SKIN_REFINEMENT.md) stage after the
+identity fit and Studio sampling and before the bundle is written. Its reference colours
+come from the registered front, left and right photographs. Adjust it with
+`--skin-refinement '{"strength": 0.8}'` or turn it off with `'{"enabled": false}'`.
+
 ## Pinned Google Head Prediction release
 
 The source revision above provides the JAX fitter and predictor APIs. Head

@@ -7,7 +7,7 @@ from gnm_head import verify_archives
 import cv2
 import numpy as np
 from PIL import Image, ImageOps
-from head_glb import normals, export
+from head_glb import normals, export, skin_faces
 
 
 def raster(corners, w, h):
@@ -42,10 +42,7 @@ def surface(model, fit, paths, extra=None, size=2048):
     template = model["template_vertex_positions"]
     tri = model["triangles"]
     groups = dict(zip(model["vertex_group_names"], model["vertex_groups"]))
-    skin = groups["skin"][tri].min(1) > 0.5
-    # Split the oral cavity away from the photographic skin. No dental pixels on inner lips.
-    sock = groups["mouth_sock"][tri].mean(1) > 0.55
-    skin &= ~sock
+    skin = skin_faces(model)
     uv = model["triangle_uvs"][skin].copy()
     uv[:, :, 1] = 1 - uv[:, :, 1]
     uv = uv * size - 0.5

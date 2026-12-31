@@ -28,6 +28,8 @@ color is baked. The sibling head.splat is a lower precision, static inspection
 export in the existing 32-byte layout. No change to v1, decoders or shaders.
 Use a fresh output folder for each target and check splatBudget before loading.
 
+Studio refines skin colour before it writes the bundle when `--models "$MODELS"` is given. `reconstruct_head.py` always refines, using the registered photographs. See [Skin refinement](SKIN_REFINEMENT.md) for the settings and masks.
+
 ## Mobile
 
 Serve a trusted v1 directory to `Avatar.load` with the host's file APIs. The engine checks

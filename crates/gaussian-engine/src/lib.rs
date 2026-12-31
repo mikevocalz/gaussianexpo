@@ -2,6 +2,7 @@
 
 mod avatar;
 pub mod driver;
+pub mod export;
 pub mod ffi;
 mod idle;
 #[expect(

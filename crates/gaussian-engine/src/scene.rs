@@ -3,12 +3,15 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-use gaussian_core::{Bounds, GaussianCloud, SourceAxes};
+use gaussian_core::{
+    Bounds, GaussianCloud, SourceAxes,
+    glam::{Quat, Vec3},
+};
 use gaussian_gnm::{Alignment, BindError, Region, SurfaceBinding};
 use gaussian_io::{DecodeError, Decoded, Format};
 use gaussian_render::{RenderError, SplatRenderer};
 
-use crate::Rig;
+use crate::{Rig, rig::Pose};
 
 /// A splat cloud, optionally attached to a rig.
 #[derive(Debug)]
@@ -73,6 +76,74 @@ pub enum RegionError {
     Unavailable,
 }
 
+/// One splat where it is drawn, in engine space.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PosedSplat {
+    /// Center.
+    pub position: Vec3,
+    /// Unit rotation.
+    pub rotation: Quat,
+    /// Standard deviation along each local axis.
+    pub scale: Vec3,
+    /// Opacity in `[0, 1]`. Zero for a splat on a collapsed triangle.
+    pub opacity: f32,
+}
+
+/// Identifies what [`Scene::pose`] saw: the scene, its binding and fades, and its rig's pose.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Stamp {
+    scene: u64,
+    version: u64,
+    pose: u64,
+}
+
+/// A scene's splats as they stand during one [`Scene::pose`] call.
+pub struct Posed<'a> {
+    cloud: &'a GaussianCloud,
+    bound: Option<(&'a Attachment, &'a Pose, [f32; Region::ALL.len()])>,
+}
+
+impl Posed<'_> {
+    /// Whether the scene is attached to a rig.
+    #[must_use]
+    pub fn is_bound(&self) -> bool {
+        self.bound.is_some()
+    }
+
+    /// The bound rig's expression coefficients after its driver solved, or `None` if unbound.
+    #[must_use]
+    pub fn expression(&self) -> Option<&[f32]> {
+        self.bound.map(|(_, pose, _)| pose.state.expression())
+    }
+
+    /// Every splat in cloud order: on the posed rig if bound, else as decoded.
+    pub fn splats(&self) -> Box<dyn ExactSizeIterator<Item = PosedSplat> + '_> {
+        let decoded = |splat: &gaussian_core::GaussianSplat| PosedSplat {
+            position: Vec3::from(splat.position),
+            rotation: Quat::from_array(splat.rotation),
+            scale: Vec3::from(splat.scale),
+            opacity: splat.opacity,
+        };
+        let Some((attachment, pose, region_opacity)) = self.bound else {
+            return Box::new(self.cloud.splats().iter().map(decoded));
+        };
+        let binding = &attachment.binding;
+        let placements = binding.placements(attachment.rig.model(), pose.state.vertices());
+        let attributes = binding.fade().iter().zip(binding.regions());
+        Box::new(self.cloud.splats().iter().zip(placements).zip(attributes).map(
+            move |((splat, placement), (fade, region))| match placement {
+                Some(placement) => PosedSplat {
+                    position: placement.position,
+                    rotation: placement.rotation,
+                    scale: Vec3::from(splat.scale) * placement.scale,
+                    opacity: splat.opacity * fade * region_opacity[*region as usize],
+                },
+                None => PosedSplat { opacity: 0.0, ..decoded(splat) },
+            },
+        ))
+    }
+}
+
 impl Scene {
     /// Decodes a splat file.
     ///
@@ -112,6 +183,20 @@ impl Scene {
     #[must_use]
     pub fn skipped(&self) -> usize {
         self.skipped
+    }
+
+    /// Calls `visit` with the splats as they stand now, solving the rig's driver if it has one.
+    ///
+    /// The rig's pose stays locked until `visit` returns.
+    pub fn pose<R>(&self, visit: impl FnOnce(Stamp, &Posed<'_>) -> R) -> R {
+        let (attachment, region_opacity, version) = {
+            let state = self.state();
+            (state.attachment.clone(), state.region_opacity, state.version)
+        };
+        let pose = attachment.as_ref().map(|attachment| attachment.rig.evaluated());
+        let stamp = Stamp { scene: self.serial, version, pose: pose.as_ref().map_or(0, |pose| pose.version) };
+        let bound = attachment.as_deref().zip(pose.as_deref()).map(|(a, p)| (a, p, region_opacity));
+        visit(stamp, &Posed { cloud: &self.cloud, bound })
     }
 
     /// Bounds of the cloud as it was decoded.
@@ -211,14 +296,7 @@ impl Scene {
 /// Tracks what a renderer has already uploaded, so that still scenes cost nothing.
 #[derive(Debug, Default)]
 pub struct SceneSync {
-    uploaded: Option<Uploaded>,
-}
-
-#[derive(Debug, PartialEq)]
-struct Uploaded {
-    scene: u64,
-    version: u64,
-    pose: u64,
+    uploaded: Option<Stamp>,
 }
 
 impl SceneSync {
@@ -234,41 +312,27 @@ impl SceneSync {
             }
             return Ok(had_scene);
         };
-
-        let (attachment, region_opacity, version) = {
-            let state = scene.state();
-            (state.attachment.clone(), state.region_opacity, state.version)
-        };
-        let pose = attachment.as_ref().map(|attachment| attachment.rig.evaluated());
-        let next =
-            Uploaded { scene: scene.serial, version, pose: pose.as_ref().map_or(0, |pose| pose.version) };
-        if self.uploaded.as_ref() == Some(&next) {
-            return Ok(false);
-        }
-        if self.uploaded.as_ref().is_none_or(|uploaded| uploaded.scene != scene.serial) {
-            // Validation failures keep the previous cloud and its upload record intact.
-            renderer.set_cloud(&scene.cloud)?;
-        }
-        if let (Some(attachment), Some(pose)) = (&attachment, &pose) {
-            let binding = &attachment.binding;
-            let placements = binding.placements(attachment.rig.model(), pose.state.vertices());
-            renderer.update_instances(|instances| {
-                let attributes = binding.fade().iter().zip(binding.regions());
-                let splats = scene.cloud.splats().iter().zip(placements).zip(attributes);
-                for (instance, ((splat, placement), (fade, region))) in instances.iter_mut().zip(splats) {
-                    let Some(placement) = placement else {
-                        instance.opacity = 0.0;
-                        continue;
-                    };
-                    instance.position = placement.position.to_array();
-                    instance.rotation = placement.rotation.to_array();
-                    instance.scale = splat.scale.map(|scale| scale * placement.scale);
-                    instance.opacity = splat.opacity * fade * region_opacity[*region as usize];
-                }
-            });
-        }
-        self.uploaded = Some(next);
-        Ok(true)
+        scene.pose(|stamp, posed| {
+            if self.uploaded == Some(stamp) {
+                return Ok(false);
+            }
+            if self.uploaded.is_none_or(|uploaded| uploaded.scene != stamp.scene) {
+                // Validation failures keep the previous cloud and its upload record intact.
+                renderer.set_cloud(&scene.cloud)?;
+            }
+            if posed.is_bound() {
+                renderer.update_instances(|instances| {
+                    for (instance, splat) in instances.iter_mut().zip(posed.splats()) {
+                        instance.position = splat.position.to_array();
+                        instance.rotation = splat.rotation.to_array();
+                        instance.scale = splat.scale.to_array();
+                        instance.opacity = splat.opacity;
+                    }
+                });
+            }
+            self.uploaded = Some(stamp);
+            Ok(true)
+        })
     }
 }
 

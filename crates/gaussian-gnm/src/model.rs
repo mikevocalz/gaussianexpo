@@ -268,6 +268,12 @@ impl GnmState {
         Ok(())
     }
 
+    /// The facial expression coefficients, one per expression component.
+    #[must_use]
+    pub fn expression(&self) -> &[f32] {
+        &self.expression
+    }
+
     /// Sets the facial expression.
     ///
     /// # Errors

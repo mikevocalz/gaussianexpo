@@ -2,6 +2,8 @@
 
 **Native Gaussian-splat rendering and animatable GNM personas for React Native.**
 
+Documentation: **[mikevocalz.github.io/gaussianexpo](https://mikevocalz.github.io/gaussianexpo/)**
+
 GaussianExpo decodes Gaussian-splat assets in Rust, optionally attaches them to Google's GNM Body v4 parametric human model, and renders the result in a native view using **Metal on Apple platforms** and **Vulkan on Android**. The React Native API is exposed through **Nitro v1**.
 
 ![A mannequin made of 200,000 splats, at rest and posed by GNM](docs/persona.jpg)

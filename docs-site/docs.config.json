@@ -1,0 +1,176 @@
+{
+  "title": "GaussianExpo",
+  "repo": "mikevocalz/gaussianexpo",
+  "branch": "main",
+  "index": "README.md",
+  "sections": [
+    {
+      "title": "Getting started",
+      "slug": "getting-started",
+      "pages": [
+        {
+          "slug": "installation",
+          "source": "docs/installation.md",
+          "nav": "Installation"
+        },
+        { "slug": "usage", "source": "docs/usage.md", "nav": "Usage" },
+        {
+          "slug": "example-app",
+          "source": "example/README.md",
+          "nav": "Example app"
+        },
+        {
+          "slug": "platform-matrix",
+          "source": "docs/PLATFORM_MATRIX.md",
+          "nav": "Platform matrix"
+        },
+        { "slug": "troubleshooting", "source": "docs/troubleshooting.md" }
+      ]
+    },
+    {
+      "title": "Avatars",
+      "slug": "avatars",
+      "pages": [
+        {
+          "slug": "avatar-bundle",
+          "source": "docs/AVATAR_BUNDLE.md",
+          "nav": "Avatar Bundle v1"
+        },
+        {
+          "slug": "driving-an-avatar",
+          "source": "docs/spatial-persona.md",
+          "nav": "Driving an avatar"
+        },
+        {
+          "slug": "colocated-speech",
+          "source": "docs/COLOCATED_SPEECH.md",
+          "nav": "Voice and speech"
+        },
+        {
+          "slug": "spatial-voice",
+          "source": "docs/SPATIAL_VOICE.md",
+          "nav": "Spatial voice"
+        },
+        {
+          "slug": "face-attachments",
+          "source": "docs/SURFACE.md",
+          "nav": "Face attachments"
+        },
+        {
+          "slug": "asset-pipeline",
+          "source": "docs/asset-pipeline.md",
+          "nav": "Asset pipeline"
+        },
+        {
+          "slug": "splat-export",
+          "source": "docs/splat-export.md",
+          "nav": "Splat export"
+        },
+        {
+          "slug": "avatar-gpu",
+          "source": "packages/avatar-gpu/README.md",
+          "nav": "WebGPU preparation"
+        }
+      ]
+    },
+    {
+      "title": "Capture",
+      "slug": "capture",
+      "pages": [
+        {
+          "slug": "guided-capture",
+          "source": "docs/GUIDED_CAPTURE.md",
+          "nav": "Guided capture"
+        },
+        {
+          "slug": "head-capture",
+          "source": "docs/HEAD_CAPTURE.md",
+          "nav": "Offline head capture"
+        },
+        {
+          "slug": "cloud-reconstruction",
+          "source": "docs/CLOUD_RECONSTRUCTION.md",
+          "nav": "Cloud reconstruction"
+        },
+        {
+          "slug": "single-portrait",
+          "source": "docs/SIDECAR.md",
+          "nav": "Single portrait"
+        },
+        {
+          "slug": "skin-refinement",
+          "source": "docs/SKIN_REFINEMENT.md",
+          "nav": "Skin refinement"
+        },
+        {
+          "slug": "material-evidence",
+          "source": "docs/material-evidence.md",
+          "nav": "Material evidence"
+        },
+        {
+          "slug": "avatar-studio",
+          "source": "docs/AVATAR_STUDIO.md",
+          "nav": "Avatar Studio"
+        },
+        {
+          "slug": "gnm-head",
+          "source": "docs/GNM_HEAD.md",
+          "nav": "GNM Head v4"
+        }
+      ]
+    },
+    {
+      "title": "Reference",
+      "slug": "reference",
+      "pages": [
+        {
+          "slug": "api",
+          "source": "docs/api-reference.md",
+          "nav": "API reference"
+        },
+        {
+          "slug": "architecture",
+          "source": "docs/ARCHITECTURE.md",
+          "nav": "Architecture"
+        },
+        {
+          "slug": "adr-0001-public-api",
+          "source": "docs/adr/0001-public-api.md",
+          "nav": "ADR 0001: public API"
+        },
+        {
+          "slug": "adr-0002-phase-0",
+          "source": "docs/adr/0002-merge-phase-0-drafts.md",
+          "nav": "ADR 0002: phase 0 drafts"
+        },
+        {
+          "slug": "adr-0003-v1-specs",
+          "source": "docs/adr/0003-v1-specs.md",
+          "nav": "ADR 0003: v1 specs"
+        }
+      ]
+    },
+    {
+      "title": "Research",
+      "slug": "research",
+      "pages": [
+        {
+          "slug": "android-xr-face",
+          "source": "docs/ANDROID_XR_STUDY.md",
+          "nav": "Android XR face study"
+        },
+        {
+          "slug": "ava256",
+          "source": "docs/ava256-research-integration.md",
+          "nav": "Ava256"
+        }
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "source": "docs/ux/README.md",
+      "reason": "The example app's UX working record, not reader documentation."
+    }
+  ]
+}

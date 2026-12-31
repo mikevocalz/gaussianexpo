@@ -1,0 +1,68 @@
+name: Documentation site
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs-site/**'
+      # The site's pages are built from these files (docs-site/scripts/sync-docs.mjs).
+      - 'docs/**'
+      - 'packages/*/README.md'
+      - 'example/README.md'
+      - 'README.md'
+      - 'package.json'
+      - 'example/package.json'
+      - 'crates/gaussian-engine/src/ffi.rs'
+      - '.github/workflows/docs-site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs-site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: docs-site
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      # Build the way Pages serves it, so a link that ignores the base path fails here.
+      DOCS_BASE_PATH: /gaussianexpo
+      DOCS_SITE_URL: https://mikevocalz.github.io
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.2
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Every doc is a page or excluded, and every relative link and anchor resolves
+        run: npm run sync:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run types:check
+
+      - name: Build static site
+        run: npm run build
+
+      - name: Check links, front matter and build output
+        run: npm run check:content
+
+      - name: Check the search trigger matches across layouts
+        run: npm run check:search

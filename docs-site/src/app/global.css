@@ -1,0 +1,138 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+/*
+ * The look follows the NYC Tron UI site, shared with the expo-pico docs: a white ground, a cool #f7f9fe rail, ink #10182d,
+ * one blue (#234de1), hairlines in #dce4f2, Inter, and navy code panels. The --ep-* tokens
+ * are the source; the Fumadocs colours read from them.
+ */
+:root {
+  --ep-ground: #ffffff;
+  --ep-ground-2: #f7f9fe;
+  --ep-raise: #ffffff;
+  --ep-ink: #10182d;
+  --ep-ink-2: #48556e;
+  --ep-line: #dce4f2;
+  --ep-line-2: #edf1f8;
+  --ep-blue: #234de1; /* 6.4:1 on white */
+  --ep-blue-deep: #193dc2;
+  --ep-blue-tint: #e9efff;
+  --ep-blue-lit: #8dcfff; /* the blue on navy */
+  --ep-on-blue: #ffffff;
+  --ep-navy: #11192c; /* code panels */
+  --ep-on-navy: #e5eeff;
+  --ep-on-navy-2: #9fb0cf;
+  --ep-r-s: 6px;
+  --ep-r-m: 9px;
+  --ep-r-l: 14px;
+  --ep-shadow: 0 8px 26px -14px rgba(23, 53, 110, 0.22);
+
+  --font-sans:
+    var(--font-inter), "Segoe UI", "Helvetica Neue", Arial, system-ui, Roboto,
+    sans-serif;
+  --font-mono:
+    var(--font-jetbrains), ui-monospace, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  --color-fd-background: var(--ep-ground);
+  --color-fd-foreground: var(--ep-ink);
+  --color-fd-muted: var(--ep-ground-2);
+  --color-fd-muted-foreground: var(--ep-ink-2);
+  --color-fd-popover: var(--ep-raise);
+  --color-fd-popover-foreground: var(--ep-ink);
+  --color-fd-card: var(--ep-raise);
+  --color-fd-card-foreground: var(--ep-ink);
+  --color-fd-border: var(--ep-line);
+  --color-fd-primary: var(--ep-blue);
+  --color-fd-primary-foreground: var(--ep-on-blue);
+  --color-fd-secondary: var(--ep-ground-2);
+  --color-fd-secondary-foreground: var(--ep-ink);
+  --color-fd-accent: var(--ep-blue-tint);
+  --color-fd-accent-foreground: var(--ep-blue-deep);
+  --color-fd-ring: var(--ep-blue);
+}
+
+.dark {
+  --ep-ground: #0b1122;
+  --ep-ground-2: #0f172b;
+  --ep-raise: #131c33;
+  --ep-ink: #e8eeff;
+  --ep-ink-2: #a7b4d0;
+  --ep-line: rgba(220, 228, 242, 0.14);
+  --ep-line-2: rgba(220, 228, 242, 0.06);
+  --ep-blue: #8db0ff;
+  --ep-blue-deep: #b5ccff;
+  --ep-blue-tint: #18264d;
+  --ep-on-blue: #07112e;
+  --ep-shadow: 0 8px 26px -14px rgba(0, 0, 0, 0.6);
+
+  --color-fd-background: var(--ep-ground);
+  --color-fd-foreground: var(--ep-ink);
+  --color-fd-muted: var(--ep-ground-2);
+  --color-fd-muted-foreground: var(--ep-ink-2);
+  --color-fd-popover: var(--ep-raise);
+  --color-fd-popover-foreground: var(--ep-ink);
+  --color-fd-card: var(--ep-raise);
+  --color-fd-card-foreground: var(--ep-ink);
+  --color-fd-border: var(--ep-line);
+  --color-fd-primary: var(--ep-blue);
+  --color-fd-primary-foreground: var(--ep-on-blue);
+  --color-fd-secondary: var(--ep-ground-2);
+  --color-fd-secondary-foreground: var(--ep-ink);
+  --color-fd-accent: var(--ep-blue-tint);
+  --color-fd-accent-foreground: var(--ep-blue-deep);
+  --color-fd-ring: var(--ep-blue);
+}
+
+/* The rail is the cool #f7f9fe surface, as on the Tron UI site. */
+#nd-sidebar {
+  background: var(--ep-ground-2);
+}
+.dark #nd-sidebar {
+  --color-fd-muted: var(--ep-ground-2);
+  --color-fd-secondary: var(--ep-raise);
+  --color-fd-muted-foreground: var(--ep-ink-2);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ep-blue);
+  outline-offset: 2px;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* Wide status tables scroll inside their own box, not the page. */
+.prose table {
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -24,8 +24,8 @@ has zero editable identity coefficients. Never pad a 68-vector to 383.
 
 Only the bundle directory crosses the app boundary. It contains manifest.json,
 splats.ply and rig.gnmpack. The first-order SH slots are zero because capture
-color is baked. The sibling head.splat is a lower precision, static inspection
-export in the existing 32-byte layout. No change to v1, decoders or shaders.
+color is baked. The sibling head.splat is a lower precision, static
+inspection export in the existing 32-byte layout. No change to v1, decoders or shaders.
 Use a fresh output folder for each target and check splatBudget before loading.
 
 Studio refines skin colour before it writes the bundle when `--models "$MODELS"` is given. `reconstruct_head.py` always refines, using the registered photographs. See [Skin refinement](SKIN_REFINEMENT.md) for the settings and masks.
@@ -33,8 +33,8 @@ Studio refines skin colour before it writes the bundle when `--models "$MODELS"`
 ## Mobile
 
 Serve a trusted v1 directory to `Avatar.load` with the host's file APIs. The engine checks
-the manifest, both SHA-256 digests and the splat cap, and binds the cloud to the rig. A Studio
-export loads as `head-v4`.
+the manifest, both SHA-256 digests and the splat cap, and binds the cloud to the rig. A
+Studio export loads as `head-v4`.
 
 ```ts
 import { Avatar } from 'gaussianexpo';

@@ -1,0 +1,233 @@
+/* Docs pages and site chrome: wordmark, titles, numbered steps, links, code, search. */
+/* Wordmark: the stacked-glass glyph from the Tron UI mark, then the name. */
+.ep-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.ep-mark::before {
+  content: "";
+  width: 26px;
+  height: 27px;
+  background: linear-gradient(145deg, #51cbff, #2147ec 70%);
+  clip-path: polygon(
+    50% 0,
+    100% 25%,
+    50% 50%,
+    0 25%,
+    0 42%,
+    50% 67%,
+    100% 42%,
+    100% 56%,
+    50% 82%,
+    0 56%,
+    0 74%,
+    50% 100%,
+    100% 74%,
+    100% 25%
+  );
+}
+.ep-mark b {
+  font: 750 19px/1 var(--font-sans);
+  letter-spacing: -0.05em;
+}
+.ep-mark b span {
+  color: var(--ep-blue);
+  font-weight: 400;
+  margin-left: 2px;
+}
+@media (max-width: 600px) {
+  .ep-mark b {
+    font-size: 16px;
+  }
+}
+
+/* Docs pages: titles, numbered steps, links, code. */
+#nd-page h1 {
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  font-size: clamp(2.1rem, 3.6vw, 2.9rem);
+  line-height: 1.08;
+}
+.prose :where(h2, h3, h4) {
+  letter-spacing: -0.015em;
+}
+.prose h2 {
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  padding-top: 0.4em;
+  border-top: 1px solid var(--ep-line);
+}
+.prose .ep-step {
+  font: 600 0.8em/1 var(--font-mono);
+  letter-spacing: 0;
+  color: var(--ep-blue);
+  margin-right: 0.5em;
+}
+.prose
+  :where(a):not(:where([data-card], [data-card] *, h1 a, h2 a, h3 a, h4 a)) {
+  font-weight: 600;
+  text-decoration-color: var(--ep-blue);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+#nd-page .prose > :where(p, ul, ol, blockquote) {
+  max-width: 44rem;
+}
+/* github-light's keyword red is 4.3:1 on this ground; darken it to pass AA. */
+.shiki span[style*="--shiki-light:#D73A49"] {
+  --shiki-light: #b3202c !important;
+}
+/* The layout's skip link is screen-reader-only even when focused; show it on focus. */
+a[href="#nd-page"].sr-only:focus-visible {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 10px 14px;
+  clip: auto;
+  clip-path: none;
+  overflow: visible;
+  white-space: nowrap;
+  background: var(--ep-ink);
+  color: var(--ep-ground);
+  border-radius: var(--ep-r-s);
+  font-weight: 600;
+}
+/* Scrollable regions that take keyboard focus clip an outset ring; draw it inside. */
+:where(div, ul, nav, pre, table, [role="region"])[tabindex]:focus-visible {
+  outline: 2px solid var(--ep-blue);
+  outline-offset: -2px;
+}
+
+/* A long path in inline code breaks instead of running past a phone-width column. */
+.prose :not(pre, td, th) > code {
+  overflow-wrap: anywhere;
+}
+
+/* Docs code blocks are the navy panel the Tron UI site uses for snippets, in both themes. */
+figure.shiki {
+  --color-fd-muted-foreground: var(--ep-on-navy-2);
+  --color-fd-accent: rgba(221, 231, 238, 0.12);
+  --color-fd-accent-foreground: var(--ep-on-navy);
+  --color-fd-border: rgba(221, 231, 238, 0.14);
+  --color-fd-card: var(--ep-navy);
+  --color-fd-secondary: var(--ep-navy);
+  background: var(--ep-navy);
+  color: var(--ep-on-navy);
+  border-color: rgba(221, 231, 238, 0.14);
+  border-radius: var(--ep-r-l);
+}
+figure.shiki code span {
+  color: var(--shiki-dark, inherit) !important;
+}
+.prose :not(pre) > code {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Docs code blocks scroll sideways. Fade each edge that still has code beyond
+   it, so a long line reads as continuing instead of cut. The fade follows the
+   scroll position (scroll-driven animation) and is off when the block fits,
+   and in browsers without scroll timelines the block simply scrolls. */
+@property --ep-fade-l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ep-fade-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes ep-edge-fade {
+  0% {
+    --ep-fade-l: 0px;
+    --ep-fade-r: 40px;
+  }
+  8% {
+    --ep-fade-l: 40px;
+    --ep-fade-r: 40px;
+  }
+  92% {
+    --ep-fade-l: 40px;
+    --ep-fade-r: 40px;
+  }
+  100% {
+    --ep-fade-l: 40px;
+    --ep-fade-r: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  figure.shiki > div[tabindex="0"] {
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--ep-fade-l),
+      #000 calc(100% - var(--ep-fade-r)),
+      transparent 100%
+    );
+    animation: ep-edge-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+/* Top bar: the docs layout follows the home layout's order. */
+/* DocsLayout (notebook) centres the search between two flex-1 columns and puts the text links
+   on the right. The links are drawn beside the wordmark by NavLinks, so its own copy is hidden,
+   and the right column stops growing so the search sits against it, as on the home page. */
+#nd-subnav [data-header-body] > div:last-child {
+  flex: none;
+}
+#nd-subnav [data-header-body] > div:last-child > div:first-child {
+  display: none;
+}
+
+/* Search trigger: focus ring is the site-wide teal ring on both the field and the icon button. */
+[data-search-full]:focus-visible,
+[data-search]:focus-visible {
+  outline: 2px solid var(--ep-blue);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Search dialog radii. The panel is --ep-r-l (set in components/search.tsx); rows are --ep-r-m so they sit concentric
+   with the panel's 4px list padding. */
+#fd-search-dialog-content input {
+  border-radius: var(--ep-r-s);
+}
+#fd-search-list > * {
+  border-radius: var(--ep-r-m);
+}
+
+/* Rail: mono section labels and a blue inset bar on the current page, as on the Tron UI site. */
+#nd-sidebar [data-active="true"] {
+  background: var(--ep-blue-tint);
+  color: var(--ep-blue-deep);
+  box-shadow: inset 3px 0 var(--ep-blue);
+  font-weight: 600;
+}
+#nd-sidebar p,
+#nd-sidebar [data-separator] {
+  font: 600 11px/1.6 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ep-ink-2);
+}
+/* Callouts read as the Tron UI notice: tint ground, blue rule on the left. */
+.prose [role="note"],
+.prose blockquote {
+  border-left: 3px solid var(--ep-blue);
+  background: var(--ep-ground-2);
+  border-radius: 0 var(--ep-r-m) var(--ep-r-m) 0;
+}
+.prose table {
+  border: 1px solid var(--ep-line);
+  border-radius: var(--ep-r-l);
+  box-shadow: var(--ep-shadow);
+}

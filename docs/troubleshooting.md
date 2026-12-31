@@ -1,5 +1,7 @@
 # Troubleshooting
 
+Fixes for the build, load and rendering failures people hit most often, each under the message or symptom you see.
+
 ## Expo Go says the native module is missing
 
 GaussianExpo includes Rust, C++, Nitro, Swift/Kotlin and GPU code. It cannot run in Expo Go. Follow the [native example setup](installation.md), then use `npm run android` or `npm run ios` from `example/`. The iOS script configures SPM before building.

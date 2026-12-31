@@ -1,6 +1,7 @@
 node_modules/
 target/
 /lib/
+/packages/*/lib/
 .cache/
 .DS_Store
 

@@ -4,18 +4,20 @@ import { Image, ScrollView, Text, View } from 'react-native';
 import { createStore, useStore } from 'zustand';
 import { connect, origin, useCompanion } from '../companionStore';
 import { Action } from '../ui/Action';
-import { explain, HttpError } from '../ui/copy';
+import { explain, HttpError, Shown } from '../ui/copy';
 import { color, layout, radius, space, type } from '../ui/theme';
 import { CAPTURE_STEPS } from './steps';
-import { buildTransferManifest, personaRequest, uploadCaptureBundle, type CaptureSampleRef } from './transfer';
+import { buildTransferManifest, GENDERS, personaRequest, uploadCaptureBundle, type CaptureSampleRef, type Gender } from './transfer';
 
 /** Where the flow is. `choose` walks CAPTURE_STEPS; the rest follow in order. */
-type Stage = 'choose' | 'consent' | 'uploading' | 'fitting' | 'failed' | 'review';
+type Stage = 'choose' | 'gender' | 'consent' | 'uploading' | 'fitting' | 'failed' | 'review';
 
 interface Selection {
   samples: CaptureSampleRef[];
   index: number;
   stage: Stage;
+  /** Selects male or female hands for the persona. Required before sending. */
+  gender?: Gender;
   busy: boolean;
   message: string;
   review?: string;
@@ -27,7 +29,7 @@ export function Capture() {
   const store = useMemo(() => createStore<Selection>(() => ({
     samples: [], index: 0, stage: 'choose', busy: false, message: '',
   })), []);
-  const { samples, index, stage, busy, message, review } = useStore(store);
+  const { samples, index, stage, gender, busy, message, review } = useStore(store);
   const token = useCompanion(s => s.token);
   const step = CAPTURE_STEPS[index];
   const update = store.setState;
@@ -53,9 +55,15 @@ export function Capture() {
     }
   }
   async function submit(signal: AbortSignal) {
+    const chosen = store.getState().gender;
+    if (!chosen) {
+      update({ stage: 'gender' });
+      throw new Shown('Choose a gender before sending.');
+    }
     update({ stage: 'uploading' });
     try {
-      const receipt = await uploadCaptureBundle(origin + '/capture', buildTransferManifest(Date.now(), samples), samples, token, signal);
+      const manifest = buildTransferManifest(Date.now(), samples, chosen);
+      const receipt = await uploadCaptureBundle(origin + '/capture', manifest, samples, token, signal);
       if (!receipt.ok) throw receipt.status ? new HttpError(receipt.status) : receipt.cause;
       const base = origin + '/personas/' + receipt.acknowledgement;
       update({ stage: 'fitting' });
@@ -70,7 +78,7 @@ export function Capture() {
       throw error;
     }
   }
-  const startOver = () => update({ samples: [], index: 0, stage: 'choose', message: '', review: undefined });
+  const startOver = () => update({ samples: [], index: 0, stage: 'choose', gender: undefined, message: '', review: undefined });
   const discard = () => void run(async signal => {
     if (review) await personaRequest(review, token, signal, 'discard');
     finish();
@@ -88,18 +96,31 @@ export function Capture() {
         const picked = await File.pickFileAsync({ mimeTypes: ['image/jpeg'] });
         if (picked.canceled) return;
         const next = index + 1;
-        update({ samples: [...samples, { stepId: step.id, filePath: picked.result.uri }], index: next, stage: next < CAPTURE_STEPS.length ? 'choose' : 'consent' });
+        update({ samples: [...samples, { stepId: step.id, filePath: picked.result.uri }], index: next, stage: next < CAPTURE_STEPS.length ? 'choose' : 'gender' });
       }, "Couldn't open that photo. Choose another JPEG.")} />
       {step.skippable && <Action variant="secondary" title="Skip this one" disabled={busy}
-        onPress={() => update({ index: index + 1, stage: index + 1 < CAPTURE_STEPS.length ? 'choose' : 'consent' })} />}
+        onPress={() => update({ index: index + 1, stage: index + 1 < CAPTURE_STEPS.length ? 'choose' : 'gender' })} />}
+    </>}
+
+    {stage === 'gender' && <>
+      <Text accessibilityRole="header" style={type.title}>Gender</Text>
+      <Text style={type.body}>This picks male or female hands for your persona. They're toned to your skin from these photos.</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Gender" style={{ gap: space.sm }}>
+        {GENDERS.map(option => <Action key={option.value} title={option.label}
+          variant={gender === option.value ? 'primary' : 'secondary'}
+          hint={'Gives your persona ' + option.label.toLowerCase() + ' hands'} disabled={busy}
+          onPress={() => update({ gender: option.value, stage: 'consent', message: '' })} />)}
+      </View>
     </>}
 
     {stage === 'consent' && <>
       <Text accessibilityRole="header" style={type.title}>Send {samples.length} photos for fitting?</Text>
       <Text style={type.body}>They go to your receiver at {origin}, which builds your persona from them.</Text>
       <Text style={type.body}>The receiver deletes the photos after fitting. It keeps a saved persona until you delete it.</Text>
+      <Text style={type.body}>Gender: {GENDERS.find(option => option.value === gender)?.label}</Text>
       <View style={{ gap: space.sm }}>
-        <Action title="Send for fitting" busy={busy} onPress={() => void run(submit, "Couldn't send your photos. Try again.")} />
+        <Action title="Send for fitting" busy={busy} disabled={!gender} onPress={() => void run(submit, "Couldn't send your photos. Try again.")} />
+        <Action variant="secondary" title="Change gender" disabled={busy} onPress={() => update({ stage: 'gender' })} />
         <Action variant="secondary" title="Don't send" hint="Returns to your personas without sending" disabled={busy} onPress={finish} />
       </View>
     </>}
@@ -134,8 +155,8 @@ export function Capture() {
       <Action variant="danger" title="Delete" hint="Deletes this fit from the receiver" disabled={busy} onPress={discard} />
     </>}
 
-    {stage === 'choose' && index > 0 && <Action variant="secondary" title="Start over" disabled={busy} onPress={startOver} />}
-    {(stage === 'choose' || stage === 'failed') && <Action variant="secondary" title="Cancel" disabled={busy} onPress={discard} />}
+    {(stage === 'gender' || (stage === 'choose' && index > 0)) && <Action variant="secondary" title="Start over" disabled={busy} onPress={startOver} />}
+    {(stage === 'choose' || stage === 'gender' || stage === 'failed') && <Action variant="secondary" title="Cancel" disabled={busy} onPress={discard} />}
     {!!message && <Text accessibilityRole="alert" style={type.error}>{message}</Text>}
   </ScrollView>;
 }

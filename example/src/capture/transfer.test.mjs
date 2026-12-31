@@ -53,7 +53,7 @@ test('upload sends the accepted photos in order and omits absent cancellation si
   const samples = ['front', 'turn_left', 'turn_right'].map(stepId => ({
     stepId, filePath: '/tmp/' + stepId + '.jpg',
   }));
-  const manifest = buildTransferManifest(42, samples);
+  const manifest = buildTransferManifest(42, samples, 'female');
   const entries = [];
   const original = globalThis.FormData;
   t.after(() => { globalThis.FormData = original; });
@@ -71,4 +71,19 @@ test('upload sends the accepted photos in order and omits absent cancellation si
   assert.equal(result.acknowledgement, acknowledgement);
   assert.deepEqual(entries.map(([key]) => key), ['manifest', 'sample_front', 'sample_turn_left', 'sample_turn_right']);
   assert.equal(entries[1][1].uri, 'file:///tmp/front.jpg');
+  assert.equal(JSON.parse(entries[0][1]).gender, 'female');
+});
+
+test('the manifest carries exactly a male or female gender for the hand rig', async () => {
+  const { buildTransferManifest, isGender, GENDERS } = await import('./transfer.ts');
+  const samples = [{ stepId: 'front', filePath: '/tmp/front.jpg' }];
+  assert.deepEqual(GENDERS.map(g => [g.value, g.label]), [['male', 'Male'], ['female', 'Female']]);
+  for (const gender of ['male', 'female']) {
+    assert.equal(isGender(gender), true);
+    assert.equal(buildTransferManifest(1, samples, gender).gender, gender);
+  }
+  for (const gender of [undefined, null, '', 'Male', 'other', 1]) {
+    assert.equal(isGender(gender), false);
+    assert.throws(() => buildTransferManifest(1, samples, gender), /gender/);
+  }
 });

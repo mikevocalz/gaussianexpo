@@ -8,6 +8,17 @@ export interface CaptureSampleRef {
   filePath: string;
 }
 
+/** Selects the persona's hand rig. Asked on the phone after capture as "Gender". */
+export type Gender = 'male' | 'female';
+export const GENDERS: readonly { value: Gender; label: string }[] = [
+  { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
+];
+
+export function isGender(value: unknown): value is Gender {
+  return value === 'male' || value === 'female';
+}
+
 export interface TransferManifest {
   version: 1;
   /** Epoch the sealed bundle belongs to (from CaptureSession.generate()). */
@@ -18,6 +29,8 @@ export interface TransferManifest {
   steps: string[];
   /** Per-sample entries parallel to `steps`. */
   samples: { stepId: string; fileName: string }[];
+  /** Selects male or female hands. The receiver rejects a capture without it. */
+  gender: Gender;
   /** Appearance edits applied at review time, if any. */
   appearance?: {
     warmth: number;
@@ -45,9 +58,11 @@ export interface TransferResult {
 export function buildTransferManifest(
   epoch: number,
   samples: readonly CaptureSampleRef[],
+  gender: Gender,
   appearance?: TransferManifest['appearance'],
   now: Date = new Date(),
 ): TransferManifest {
+  if (!isGender(gender)) throw new Error('Choose a gender before sending.');
   return {
     version: 1,
     epoch,
@@ -57,6 +72,7 @@ export function buildTransferManifest(
       stepId: s.stepId,
       fileName: s.filePath.split('/').pop() ?? s.stepId,
     })),
+    gender,
     ...(appearance ? { appearance } : {}),
     createdAt: now.toISOString(),
   };

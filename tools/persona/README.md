@@ -7,9 +7,11 @@ export PERSONA_BODY_MODEL="$HOME/models/gnm_body.npz"
 export PERSONA_HEAD_MODEL="$HOME/models/gnm_head.npz"
 export PERSONA_OPENXR_MODEL="$HOME/models/gnm_openxr_head.npz"
 export PERSONA_FACE_MODEL="$HOME/models/face_landmarker.task"
+export PERSONA_HAND_MALE="$HOME/models/hand-male.npz"
+export PERSONA_HAND_FEMALE="$HOME/models/hand-female.npz"
 export PERSONA_TOKEN="$(openssl rand -hex 32)"
 cd tools/persona
-python -m unittest test_persona_host test_ears
+python -m unittest test_persona_host test_ears test_hands
 python persona_host.py --out "$HOME/private-personas"
 ```
 
@@ -20,6 +22,33 @@ Select a neutral front and two opposite 25–35 degree views with both eyes visi
 The exporter fits face identity directly to Body v4 with a sparse landmark correspondence, projects three photo textures and packages a bust with independently hideable template hands. Head and OpenXR Head supply the expression conversion only. Occluded texture is estimated. Eyes use separately sampled sclera, iris and pupil geometry on the v4 eye triangles. Eyelids remain part of the existing facial expression mesh. The oral pass samples template lip, mouth-sock, dentition and tongue geometry independently. Hair and beard have no separate geometry.
 
 For offline calibration, build accepts optional profiles as tuples of model X sign, RGB image, top and bottom ear pixels, rear edge X, ear width and horizontal lobe drift. Set ear_retention between zero and one to reduce protrusion. This requires manual measurements from full profiles and is separate from the phone workflow.
+
+## Hands
+
+After the photos, the phone asks for the person's gender, Male or Female. The
+manifest carries it as `gender` and the receiver rejects a capture without
+exactly `male` or `female`. It selects the male or female hand template and is
+kept in the persona's status. A draft without it cannot be saved.
+
+The two hand templates are private and stay outside the repository. Each is an
+`.npz` with rest splat positions `p` in millimetres (wrist joint at the origin,
+fingers along +Y), unit normals `n`, albedo `c`, ambient occlusion `ao`, 22
+joints `j` (elbow, wrist, then four per finger), 20 bone weights `w` per splat
+and joint `names`. Both share one topology. `hands.py` checks each file against
+its pinned SHA-256 before use.
+
+Every fit writes `hand-rig.bin` and `hand-rig.json` beside the bundle files in
+the same private job directory; the Avatar Bundle itself is unchanged. The hand
+colour comes from this person's own capture: the median colour of the
+photographed forehead and cheek samples (the GNM forehead and cheek regions,
+excluding filled-in and hand samples). Albedo is solved per channel so the hand,
+lit by the rig's own shading (applied in linear light: albedo decoded from
+sRGB, shaded, re-encoded), averages in linear light to that skin colour. The template keeps
+only its relative texture: luminance variation at 85% contrast and chroma
+variation at 50%. Nothing is pulled toward a default tone. The male and female
+rigs use the ambient, key and occlusion chosen from their reviewed renders;
+`hand-rig.json` records the gender, template digest, shading and measured skin
+colour.
 
 ## Fit from a local recording
 

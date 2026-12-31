@@ -10,9 +10,11 @@ from http.server import ThreadingHTTPServer
 from persona_host import Handler, Jobs, FILES, STEPS
 
 
-def upload(steps):
+def upload(steps, gender='female'):
     manifest = dict(version=1, epoch=8, source='companion_phone', steps=steps,
-                    samples=[dict(stepId=s) for s in steps])
+                    samples=[dict(stepId=s) for s in steps], gender=gender)
+    if gender is None:
+        del manifest['gender']
     parts = [b'--test\r\nContent-Disposition: form-data; name="manifest"\r\n\r\n' +
              json.dumps(manifest).encode()]
     for step in steps:
@@ -33,8 +35,9 @@ class ReceiverTest(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def export(self, paths, root):
+    def export(self, paths, root, gender):
         self.assertEqual([p.read_text() for p in paths], STEPS[:3])
+        self.assertEqual(gender, 'female')
         for file in FILES:
             (root / file).write_bytes(b'fixture')
 
@@ -60,18 +63,23 @@ class ReceiverTest(unittest.TestCase):
     def test_review_save_and_delete(self):
         self.call('POST', '/capture', 401, upload(STEPS[:3]), 'wrong')
         self.call('POST', '/capture', 400, upload(STEPS[1:4]))
+        for gender in (None, '', 'Female', 'other', 1, ['female']):
+            self.call('POST', '/capture', 400, upload(STEPS[:3], gender))
         route = self.submit()
         self.wait()
         self.assertFalse(list(self.root.rglob('*.jpg')))
-        self.assertEqual(self.call('GET', route)['state'], 'review')
+        info = self.call('GET', route)
+        self.assertEqual((info['state'], info['gender']), ('review', 'female'))
         self.call('GET', route + '/preview.png', 401, token='wrong')
         self.assertEqual(self.call('GET', route + '/preview.png'), b'fixture')
         self.call('GET', route + '/persona.splat', 404)
+        self.call('GET', route + '/hand-rig.bin', 404)
         self.assertEqual(self.call('GET', '/personas')['ids'], [])
         self.call('POST', route + '/save', 400, '{}')
         edit = dict(warmth=0, brightness=0, touchUp=True, backgroundFill='')
         for _ in range(2):
-            self.assertEqual(self.call('POST', route + '/save', 200, json.dumps(edit))['state'], 'saved')
+            saved = self.call('POST', route + '/save', 200, json.dumps(edit))
+            self.assertEqual((saved['state'], saved['gender']), ('saved', 'female'))
         self.assertEqual(self.call('GET', '/personas')['ids'], [route.split('/')[-1]])
         for file in FILES:
             self.assertEqual(self.call('GET', route + '/' + file), b'fixture')
@@ -92,3 +100,11 @@ class ReceiverTest(unittest.TestCase):
         self.wait()
         self.assertEqual(self.call('GET', route)['state'], 'failed')
         self.assertFalse(list(self.root.rglob('*.jpg')))
+
+    def test_a_draft_without_a_gender_cannot_be_saved(self):
+        key = 'b' * 32
+        (self.root / key).mkdir()
+        (self.root / key / 'status.json').write_text(json.dumps(dict(state='review', steps=STEPS[:3])))
+        edit = dict(warmth=0, brightness=0, touchUp=False, backgroundFill='')
+        self.call('POST', '/personas/' + key + '/save', 404, json.dumps(edit))
+        self.assertEqual(self.call('GET', '/personas/' + key)['state'], 'review')

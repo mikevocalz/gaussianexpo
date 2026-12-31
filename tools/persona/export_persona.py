@@ -9,6 +9,7 @@ import appearance
 import body
 import controls
 import eyes
+import hands
 import mouth
 from presentation import composite_preview
 
@@ -174,7 +175,7 @@ def ear_colors(points, colors, profiles):
 
 
 def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., texture_count=3,
-          preview_turns=False, exclusion_masks=None, crown=None):
+          preview_turns=False, exclusion_masks=None, crown=None, hand_template=None, gender=None):
     v, joints, basis, channels, cameras, errors, _ = fit
     poses = cameras if poses is None else poses
     exclusion_masks = {} if exclusion_masks is None else exclusion_masks
@@ -303,6 +304,10 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
         register_ears(vertices, center, ear_retention)
         points = np.einsum('ijk,ij->ik',vertices[corners],weights)
     fade = appearance.bust_fade(vertices, region[keep] > 0)
+    if hand_template is not None:
+        face = np.logical_or.reduce([groups[name] for name in hands.FACE_REGIONS])[keep]
+        skin = hands.face_skin(colors.clip(0,255), np.einsum('ij,ij->i', face[corners], weights),
+                               sampled & ~hand)
     colors = mouth.shade(colors, normals, mouth.group_weights(corners, weights, mouth_groups),
                          sampled=sampled)
     records = np.empty(len(points), dtype=[
@@ -345,6 +350,8 @@ def build(model, fit, photos, out, poses=None, profiles=(), ear_retention=1., te
             preview(out/f'preview-{label}.png', preview_points, records['rgba'][:,:3],
                     angle=angle, opacity=sample_opacity, depth_tolerance=tolerance)
     (out/'expressions.json').write_text(expressions_json)
+    if hand_template is not None:
+        hands.write(out, gender, hand_template, skin)
     return records
 
 
@@ -394,10 +401,11 @@ def read_photo(path, exclusion_path=None):
     return photo, exclusion
 
 
-def export_persona(images: list[Path], out: Path, *, texture_count=3, preview_turns=False, exclusion_paths=None, refine_shape=False, beard_mm=0., crown_path=None):
+def export_persona(images: list[Path], out: Path, *, texture_count=3, preview_turns=False, exclusion_paths=None, refine_shape=False, beard_mm=0., crown_path=None, gender=None):
     if not 3 <= texture_count <= 5 or not texture_count <= len(images) <= texture_count + 4:
         raise ValueError('Expected three neutral views, up to two extra texture views and up to four expressions')
     exclusion_paths = exclusion_paths or {}
+    hand_template = hands.load(gender) if gender else None
     if any(not isinstance(slot, int) or not 0 <= slot < texture_count for slot in exclusion_paths):
         raise ValueError('Texture exclusion slot outside active texture frames')
     inputs = [read_photo(path, exclusion_paths.get(i)) for i, path in enumerate(images)]
@@ -417,4 +425,4 @@ def export_persona(images: list[Path], out: Path, *, texture_count=3, preview_tu
         if not np.isfinite(error) or error > np.ptp(landmarks[:,0])*.1:
             raise ValueError('Landmark fit failed quality check')
     return build(model,fit,photos,out,texture_count=texture_count,preview_turns=preview_turns,
-                 exclusion_masks=exclusions,crown=crown)
+                 exclusion_masks=exclusions,crown=crown,hand_template=hand_template,gender=gender)

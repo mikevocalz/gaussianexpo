@@ -74,6 +74,7 @@ class Host(unittest.TestCase):
         self.assertEqual(self.call("GET", "/v1/health")[0], 200)
         self.assertEqual(self.call("GET", "/v1/health", authorization="Bearer no")[0], 401)
         self.assertEqual(self.call("POST", "/v1/face", b"")[0], 413)
+        self.assertEqual(self.call("POST", "/v1/face", b"", content_length="\u00b2")[0], 413)
         self.assertEqual(self.call("POST", "/v1/face", b"xy", content_type="audio/mpeg")[0], 400)
         self.fail = True
         status, out = self.call("POST", "/v1/face", tone(1, 16000),

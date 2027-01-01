@@ -54,7 +54,7 @@ def decode(body, content_type):
         raw = ["-f", "s16le", "-ar", str(rate), "-ac", "1"]
     try:
         done = subprocess.run(
-            ["ffmpeg", "-v", "error", *raw, "-i", "pipe:0", "-ar", str(RATE), "-ac", "1",
+            ["ffmpeg", "-v", "error", "-protocol_whitelist", "pipe", *raw, "-i", "pipe:0", "-ar", str(RATE), "-ac", "1",
              "-t", str(MAX_SECONDS), "-f", "s16le", "pipe:1"],
             input=body, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, timeout=20)
     except subprocess.CalledProcessError as error:
@@ -182,7 +182,7 @@ def handler(run, ready, token, streams):
             if not self.allowed():
                 return
             size = self.headers.get("content-length", "")
-            if not size.isdigit() or not 0 < int(size) <= MAX_BYTES:
+            if not (size.isascii() and size.isdigit()) or not 0 < int(size) <= MAX_BYTES:
                 return self.answer(413, {"error": "audio missing or too large"})
             body = self.rfile.read(int(size))
             # A late face is worth nothing, so a full host says so at once.

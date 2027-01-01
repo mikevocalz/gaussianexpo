@@ -72,6 +72,22 @@ Run python -m unittest sidecar.tests.test_ace and `npm run test:js` at the repos
 TODO(EXTERNAL) Verify generated performances against voiced captures on the GPU
 host and pan direction, latency and localization recovery on two physical headsets.
 
+## Live faces over HTTP
+
+`sidecar/ace/serve.py` puts the same controller behind `POST /v1/face`, the
+contract moyolearn's ADR-112 defines, so Natalie and the personas share one
+host. It returns named ARKit frames and the emotion heard, and keeps no audio.
+
+```sh
+AUDIO2FACE_TOKEN=... python sidecar/ace/serve.py --host 0.0.0.0 --port 8011 --ace 127.0.0.1:52000
+```
+
+Put TLS in front of it. The Audio2Emotion licence limits that model to use with
+Audio2Face and forbids it for recognising people's emotions: send only voices
+that drive their own avatar.
+TODO(EXTERNAL) Check `preferred_emotion_strength` and latency against a running
+controller; the message fields were not exercised without NVIDIA's wheel.
+
 ## Mixed-device group calls
 
 Use createVoiceRoom instead of attachColocatedVoice for a call that must
